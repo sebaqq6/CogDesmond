@@ -14,6 +14,7 @@ from redbot.core.commands import Cog
 from redbot.core.data_manager import cog_data_path
 from redbot.core.utils.antispam import AntiSpam
 
+from ..hop import DEFAULT_MAX_PER_USER, Hop
 from ..utils import (
     CacheLevel,
     PlaylistScope,
@@ -57,6 +58,7 @@ class Audio(
         self._dj_role_cache = {}
         self.skip_votes = {}
         self.play_lock = {}
+        self.hop = Hop(self)
         self.antispam: Dict[int, Dict[str, AntiSpam]] = defaultdict(lambda: defaultdict(AntiSpam))
 
         self.lavalink_connect_task = None
@@ -128,7 +130,8 @@ class Audio(
             emptypause_timer=0,
             jukebox=False,
             jukebox_price=0,
-            maxlength=0,
+            maxlength=600,
+            maxperuser=DEFAULT_MAX_PER_USER,
             max_volume=150,
             notify=False,
             prefer_lyrics=False,

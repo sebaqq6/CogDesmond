@@ -105,7 +105,8 @@ class PlayerCommands(MixinMeta, metaclass=CompositeMetaClass):
         player.store("notify_channel", ctx.channel.id)
         await self._eq_check(ctx, player)
         await self.set_player_settings(ctx)
-        if (not ctx.author.voice or ctx.author.voice.channel != player.channel) and not can_skip:
+        # Any voice channel will do: the bot moves there when the track starts.
+        if not ctx.author.voice or not self.can_join_and_speak(ctx.author.voice.channel):
             return await self.send_embed_msg(
                 ctx,
                 title=_("Unable To Play Tracks"),
@@ -122,6 +123,13 @@ class PlayerCommands(MixinMeta, metaclass=CompositeMetaClass):
         if len(player.queue) >= 10000:
             return await self.send_embed_msg(
                 ctx, title=_("Unable To Play Tracks"), description=_("Queue size limit reached.")
+            )
+
+        if self.hop.at_limit(player, ctx.author):
+            return await self.send_embed_msg(
+                ctx,
+                title=_("Unable To Play Tracks"),
+                description=_("You already have the maximum number of tracks in the queue."),
             )
 
         if not await self.maybe_charge_requester(ctx, guild_data["jukebox_price"]):

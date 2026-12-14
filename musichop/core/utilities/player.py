@@ -114,7 +114,7 @@ class PlayerUtilities(MixinMeta, metaclass=CompositeMetaClass):
         dj_role = self._dj_role_cache.setdefault(
             ctx.guild.id, await self.config.guild(ctx.guild).dj_role()
         )
-        return member.get_role(dj_role) is not None
+        return dj_role is not None and member.get_role(dj_role) is not None
 
     async def is_requester(self, ctx: commands.Context, member: discord.Member) -> bool:
         try:
@@ -443,7 +443,7 @@ class PlayerUtilities(MixinMeta, metaclass=CompositeMetaClass):
             track_len = 0
             empty_queue = not player.queue
             async for track in AsyncIter(tracks):
-                if len(player.queue) >= 10000:
+                if len(player.queue) >= 10000 or self.hop.at_limit(player, ctx.author):
                     continue
                 track_query = Query.process_input(track, self.local_folder_current_path)
                 if not await self.is_query_allowed(

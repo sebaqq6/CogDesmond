@@ -6,8 +6,21 @@ Fork of the core `Audio` cog from
 **License: GPL-3.0** (see `LICENSE` in this folder). This folder is *not*
 covered by the MIT license of the rest of this repository.
 
-Goal (not implemented yet): one shared queue per guild, with the bot moving
-between voice channels between tracks, following each requester.
+## How it differs from core Audio
+
+- One FIFO queue per guild. Before each track the bot moves to the voice
+  channel its requester is in; it never moves in the middle of a track.
+- `play` works from any voice channel. A track is dropped if its requester is
+  in no voice channel when its turn comes.
+- `skip`: requester, DJ role or mod. No voting.
+- Track length limit defaults to 10 minutes (`audioset maxlength`), and each
+  user can have 3 tracks waiting (`audioset maxperuser`).
+- Disconnects 60 s after the queue runs out.
+
+Set the DJ role without turning DJ mode on: DJ mode stops everyone else from
+queueing.
+
+Status: simulated offline only, not yet tested against Discord.
 
 It keeps the cog name `Audio`, so it cannot be loaded together with core
 `audio` and shares its settings.

@@ -16,6 +16,7 @@ from redbot.core.utils.dbtools import APSWConnectionWrapper
 from ...apis.interface import AudioAPIInterface
 from ...apis.playlist_wrapper import PlaylistWrapper
 from ...errors import DatabaseError, TrackEnqueueError
+from ...hop import DEFAULT_MAX_PER_USER
 from ..abc import MixinMeta
 from ..cog_utils import _SCHEMA_VERSION, CompositeMetaClass
 
@@ -32,6 +33,9 @@ class StartUpTasks(MixinMeta, metaclass=CompositeMetaClass):
         self.cog_init_task = asyncio.create_task(self.initialize())
 
     async def initialize(self) -> None:
+        for guild_id, data in (await self.config.all_guilds()).items():
+            self.hop.limits[guild_id] = data.get("maxperuser", DEFAULT_MAX_PER_USER)
+        self.hop.install()
         await self.bot.wait_until_red_ready()
         # Unlike most cases, we want the cache to exit before migration.
         try:

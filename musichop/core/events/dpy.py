@@ -451,6 +451,7 @@ class DpyEvents(MixinMeta, metaclass=CompositeMetaClass):
             if self.managed_node_controller is not None:
                 await self.managed_node_controller.shutdown()
 
+            self.hop.uninstall()
             self.cog_cleaned_up = True
 
     @commands.Cog.listener()

@@ -473,91 +473,31 @@ class PlayerControllerCommands(MixinMeta, metaclass=CompositeMetaClass):
     @commands.guild_only()
     @commands.bot_has_permissions(embed_links=True)
     async def command_skip(self, ctx: commands.Context, skip_to_track: int = None):
-        """Skip to the next track, or to a given track number."""
+        """Skip your own track. DJs and mods can skip any track or jump to a number."""
         if not self._player_check(ctx):
             return await self.send_embed_msg(ctx, title=_("Nothing playing."))
         player = lavalink.get_player(ctx.guild.id)
-        can_skip = await self._can_instaskip(ctx, ctx.author)
-        if (not ctx.author.voice or ctx.author.voice.channel != player.channel) and not can_skip:
-            return await self.send_embed_msg(
-                ctx,
-                title=_("Unable To Skip Tracks"),
-                description=_("You must be in the voice channel to skip the music."),
-            )
         if not player.current:
             return await self.send_embed_msg(ctx, title=_("Nothing playing."))
-        dj_enabled = self._dj_status_cache.setdefault(
-            ctx.guild.id, await self.config.guild(ctx.guild).dj_enabled()
+        # The DJ role counts even with DJ mode off, which would block queueing.
+        privileged = await self._has_dj_role(ctx, ctx.author) or await self._can_instaskip(
+            ctx, ctx.author
         )
-        vote_enabled = await self.config.guild(ctx.guild).vote_enabled()
-        is_alone = await self.is_requester_alone(ctx)
-        is_requester = await self.is_requester(ctx, ctx.author)
-        if dj_enabled and not vote_enabled:
-            if not (can_skip or is_requester) and not is_alone:
+        if not privileged:
+            if not await self.is_requester(ctx, ctx.author):
                 return await self.send_embed_msg(
                     ctx,
                     title=_("Unable To Skip Tracks"),
-                    description=_(
-                        "You need the DJ role or be the track requester to skip tracks."
-                    ),
+                    description=_("Only the track requester, a DJ or a mod can skip it."),
                 )
-            if (
-                is_requester
-                and not can_skip
-                and isinstance(skip_to_track, int)
-                and skip_to_track > 1
-            ):
+            if skip_to_track is not None and skip_to_track > 1:
                 return await self.send_embed_msg(
                     ctx,
                     title=_("Unable To Skip Tracks"),
                     description=_("You can only skip the current track."),
                 )
         player.store("notify_channel", ctx.channel.id)
-        if vote_enabled:
-            if not can_skip:
-                if skip_to_track is not None:
-                    return await self.send_embed_msg(
-                        ctx,
-                        title=_("Unable To Skip Tracks"),
-                        description=_(
-                            "Can't skip to a specific track in vote mode without the DJ role."
-                        ),
-                    )
-                if ctx.author.id in self.skip_votes[ctx.guild.id]:
-                    self.skip_votes[ctx.guild.id].discard(ctx.author.id)
-                    reply = _("I removed your vote to skip.")
-                else:
-                    self.skip_votes[ctx.guild.id].add(ctx.author.id)
-                    reply = _("You voted to skip.")
-
-                num_votes = len(self.skip_votes[ctx.guild.id])
-                vote_mods = []
-                for member in player.channel.members:
-                    can_skip = await self._can_instaskip(ctx, member)
-                    if can_skip:
-                        vote_mods.append(member)
-                num_members = len(player.channel.members) - len(vote_mods)
-                vote = int(100 * num_votes / num_members)
-                percent = await self.config.guild(ctx.guild).vote_percent()
-                if vote >= percent:
-                    self.skip_votes[ctx.guild.id] = set()
-                    await self.send_embed_msg(ctx, title=_("Vote threshold met."))
-                    return await self._skip_action(ctx)
-                else:
-                    reply += _(
-                        " Votes: {num_votes}/{num_members}"
-                        " ({cur_percent}% out of {required_percent}% needed)"
-                    ).format(
-                        num_votes=humanize_number(num_votes),
-                        num_members=humanize_number(num_members),
-                        cur_percent=vote,
-                        required_percent=percent,
-                    )
-                    return await self.send_embed_msg(ctx, title=reply)
-            else:
-                return await self._skip_action(ctx, skip_to_track)
-        else:
-            return await self._skip_action(ctx, skip_to_track)
+        return await self._skip_action(ctx, skip_to_track)
 
     @commands.command(name="stop")
     @commands.guild_only()
