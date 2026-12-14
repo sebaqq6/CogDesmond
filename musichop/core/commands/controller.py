@@ -504,32 +504,18 @@ class PlayerControllerCommands(MixinMeta, metaclass=CompositeMetaClass):
     @commands.bot_has_permissions(embed_links=True)
     async def command_stop(self, ctx: commands.Context):
         """Stop playback and clear the queue."""
-        dj_enabled = self._dj_status_cache.setdefault(
-            ctx.guild.id, await self.config.guild(ctx.guild).dj_enabled()
-        )
-        vote_enabled = await self.config.guild(ctx.guild).vote_enabled()
         if not self._player_check(ctx):
             return await self.send_embed_msg(ctx, title=_("Nothing playing."))
         player = lavalink.get_player(ctx.guild.id)
-        can_skip = await self._can_instaskip(ctx, ctx.author)
-        is_alone = await self.is_requester_alone(ctx)
-        if (not ctx.author.voice or ctx.author.voice.channel != player.channel) and not can_skip:
+        # stop wipes the queue shared by every channel, so it is not open to everyone.
+        if not (
+            await self._has_dj_role(ctx, ctx.author)
+            or await self._can_instaskip(ctx, ctx.author)
+        ):
             return await self.send_embed_msg(
                 ctx,
                 title=_("Unable To Stop Player"),
-                description=_("You must be in the voice channel to stop the music."),
-            )
-        if (vote_enabled or (vote_enabled and dj_enabled)) and not can_skip and not is_alone:
-            return await self.send_embed_msg(
-                ctx,
-                title=_("Unable To Stop Player"),
-                description=_("There are other people listening - vote to skip instead."),
-            )
-        if dj_enabled and not vote_enabled and not can_skip:
-            return await self.send_embed_msg(
-                ctx,
-                title=_("Unable To Stop Player"),
-                description=_("You need the DJ role to stop the music."),
+                description=_("Only a DJ or a mod can stop the music."),
             )
         player.store("notify_channel", ctx.channel.id)
         if (

@@ -13,6 +13,7 @@ covered by the MIT license of the rest of this repository.
 - `play` works from any voice channel. A track is dropped if its requester is
   in no voice channel when its turn comes.
 - `skip`: requester, DJ role or mod. No voting.
+- `stop`: DJ role or mod only.
 - Track length limit defaults to 10 minutes (`audioset maxlength`), and each
   user can have 3 tracks waiting (`audioset maxperuser`).
 - Disconnects 60 s after the queue runs out.
