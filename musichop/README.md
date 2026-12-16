@@ -21,7 +21,8 @@ covered by the MIT license of the rest of this repository.
 - When Lavalink fails on a YouTube video, the audio address is resolved with
   yt-dlp (installed as a requirement; keep it updated).
 - `summon`, `bumpplay`, `volume`, `repeat`, `shuffle`, `queue shuffle`, `seek`,
-  `prev` and `eq`: DJ role or mod only.
+  `prev`, `eq`, `bump` and `shuffle bumped`: DJ role or mod only.
+- `pause`: requester, DJ role or mod.
 - Slash commands: `/play`, `/skip`, `/stop`, `/pause`, `/now`, `/disconnect`
   and `/queue show`.
 

@@ -202,6 +202,16 @@ class PlayerControllerCommands(MixinMeta, metaclass=CompositeMetaClass):
                 title=_("Unable To Manage Tracks"),
                 description=_("You need the DJ role to pause or resume tracks."),
             )
+        if not (
+            can_skip
+            or await self._has_dj_role(ctx, ctx.author)
+            or await self.is_requester(ctx, ctx.author)
+        ):
+            return await self.send_embed_msg(
+                ctx,
+                title=_("Nie można wstrzymać"),
+                description=_("Wstrzymać może tylko osoba, która dodała utwór, DJ lub moderator."),
+            )
         player.store("notify_channel", ctx.channel.id)
         if not player.current:
             return await self.send_embed_msg(ctx, title=_("Nothing playing."))
@@ -415,6 +425,7 @@ class PlayerControllerCommands(MixinMeta, metaclass=CompositeMetaClass):
     @command_shuffle.command(name="bumped")
     @commands.guild_only()
     @commands.bot_has_permissions(embed_links=True)
+    @staff_only
     async def command_shuffle_bumpped(self, ctx: commands.Context):
         """Toggle bumped track shuffle.
 
@@ -774,6 +785,7 @@ class PlayerControllerCommands(MixinMeta, metaclass=CompositeMetaClass):
     @commands.command(name="bump")
     @commands.guild_only()
     @commands.bot_has_permissions(embed_links=True)
+    @staff_only
     async def command_bump(self, ctx: commands.Context, index: int):
         """Bump a track number to the top of the queue."""
         dj_enabled = self._dj_status_cache.setdefault(
