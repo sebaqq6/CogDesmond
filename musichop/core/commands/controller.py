@@ -17,6 +17,7 @@ from redbot.core.utils.chat_formatting import humanize_number
 from redbot.core.utils.menus import start_adding_reactions
 from redbot.core.utils.predicates import ReactionPredicate
 
+from ...staff import staff_only
 from ..abc import MixinMeta
 from ..cog_utils import CompositeMetaClass
 
@@ -222,6 +223,7 @@ class PlayerControllerCommands(MixinMeta, metaclass=CompositeMetaClass):
     @commands.command(name="prev")
     @commands.guild_only()
     @commands.bot_has_permissions(embed_links=True)
+    @staff_only
     async def command_prev(self, ctx: commands.Context):
         """Skip to the start of the previously played track."""
         if not self._player_check(ctx):
@@ -285,6 +287,7 @@ class PlayerControllerCommands(MixinMeta, metaclass=CompositeMetaClass):
     @commands.command(name="seek")
     @commands.guild_only()
     @commands.bot_has_permissions(embed_links=True)
+    @staff_only
     async def command_seek(self, ctx: commands.Context, seconds: Union[int, str]):
         """Seek ahead or behind on a track by seconds or to a specific time.
 
@@ -370,6 +373,7 @@ class PlayerControllerCommands(MixinMeta, metaclass=CompositeMetaClass):
     @commands.group(name="shuffle", autohelp=False)
     @commands.guild_only()
     @commands.bot_has_permissions(embed_links=True)
+    @staff_only
     async def command_shuffle(self, ctx: commands.Context):
         """Toggle shuffle."""
         if ctx.invoked_subcommand is None:
@@ -527,6 +531,7 @@ class PlayerControllerCommands(MixinMeta, metaclass=CompositeMetaClass):
     @commands.guild_only()
     @commands.cooldown(1, 15, commands.BucketType.guild)
     @commands.bot_has_permissions(embed_links=True)
+    @staff_only
     async def command_summon(self, ctx: commands.Context):
         """Summon the bot to a voice channel."""
         dj_enabled = self._dj_status_cache.setdefault(
@@ -605,6 +610,7 @@ class PlayerControllerCommands(MixinMeta, metaclass=CompositeMetaClass):
     @commands.command(name="volume")
     @commands.guild_only()
     @commands.bot_has_permissions(embed_links=True)
+    @staff_only
     async def command_volume(self, ctx: commands.Context, vol: int = None):
         """Set the volume, 1% - 150%."""
         dj_enabled = self._dj_status_cache.setdefault(
@@ -652,6 +658,7 @@ class PlayerControllerCommands(MixinMeta, metaclass=CompositeMetaClass):
     @commands.command(name="repeat")
     @commands.guild_only()
     @commands.bot_has_permissions(embed_links=True)
+    @staff_only
     async def command_repeat(self, ctx: commands.Context):
         """Toggle repeat."""
         dj_enabled = self._dj_status_cache.setdefault(

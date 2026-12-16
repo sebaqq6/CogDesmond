@@ -20,6 +20,8 @@ covered by the MIT license of the rest of this repository.
 - Disconnects 60 s after the queue runs out.
 - When Lavalink fails on a YouTube video, the audio address is resolved with
   yt-dlp (installed as a requirement; keep it updated).
+- `summon`, `bumpplay`, `volume`, `repeat`, `shuffle`, `queue shuffle`, `seek`,
+  `prev` and `eq`: DJ role or mod only.
 - Slash commands: `/play`, `/skip`, `/stop`, `/pause`, `/now`, `/disconnect`
   and `/queue show`.
 

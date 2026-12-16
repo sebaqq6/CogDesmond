@@ -22,6 +22,7 @@ from redbot.core.utils.menus import (
 )
 from redbot.core.utils.predicates import ReactionPredicate
 
+from ...staff import staff_only
 from ..abc import MixinMeta
 from ..cog_utils import CompositeMetaClass
 
@@ -301,6 +302,7 @@ class QueueCommands(MixinMeta, metaclass=CompositeMetaClass):
 
     @command_queue.command(name="shuffle", with_app_command=False)
     @commands.cooldown(1, 30, commands.BucketType.guild)
+    @staff_only
     async def command_queue_shuffle(self, ctx: commands.Context):
         """Shuffles the queue."""
         dj_enabled = self._dj_status_cache.setdefault(

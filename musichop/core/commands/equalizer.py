@@ -14,6 +14,7 @@ from redbot.core.utils.menus import menu, start_adding_reactions
 from redbot.core.utils.predicates import MessagePredicate, ReactionPredicate
 
 from ...equalizer import Equalizer
+from ...staff import staff_only
 from ..abc import MixinMeta
 from ..cog_utils import CompositeMetaClass
 
@@ -27,6 +28,7 @@ class EqualizerCommands(MixinMeta, metaclass=CompositeMetaClass):
     @commands.cooldown(1, 15, commands.BucketType.guild)
     @commands.bot_has_permissions(embed_links=True)
     @commands.bot_can_react()
+    @staff_only
     async def command_equalizer(self, ctx: commands.Context):
         """Equalizer management.
 
@@ -69,6 +71,7 @@ class EqualizerCommands(MixinMeta, metaclass=CompositeMetaClass):
         await self._eq_interact(ctx, player, eq, eq_msg_with_reacts, 0)
 
     @command_equalizer.command(name="delete", aliases=["del", "remove"])
+    @staff_only
     async def command_equalizer_delete(self, ctx: commands.Context, eq_preset: str):
         """Delete a saved eq preset."""
         async with self.config.custom("EQUALIZER", ctx.guild.id).eq_presets() as eq_presets:
@@ -144,6 +147,7 @@ class EqualizerCommands(MixinMeta, metaclass=CompositeMetaClass):
         await menu(ctx, page_list)
 
     @command_equalizer.command(name="load")
+    @staff_only
     async def command_equalizer_load(self, ctx: commands.Context, eq_preset: str):
         """Load a saved eq preset."""
         eq_preset = eq_preset.lower()
@@ -189,6 +193,7 @@ class EqualizerCommands(MixinMeta, metaclass=CompositeMetaClass):
         player.store("eq_message", message)
 
     @command_equalizer.command(name="reset")
+    @staff_only
     async def command_equalizer_reset(self, ctx: commands.Context):
         """Reset the eq to 0 across all bands."""
         if not self._player_check(ctx):
@@ -223,6 +228,7 @@ class EqualizerCommands(MixinMeta, metaclass=CompositeMetaClass):
 
     @command_equalizer.command(name="save")
     @commands.cooldown(1, 15, commands.BucketType.guild)
+    @staff_only
     async def command_equalizer_save(self, ctx: commands.Context, eq_preset: str = None):
         """Save the current eq settings to a preset."""
         if not self._player_check(ctx):
@@ -304,6 +310,7 @@ class EqualizerCommands(MixinMeta, metaclass=CompositeMetaClass):
             await self.send_embed_msg(ctx, embed=embed3)
 
     @command_equalizer.command(name="set")
+    @staff_only
     async def command_equalizer_set(
         self, ctx: commands.Context, band_name_or_position, band_value: float
     ):

@@ -24,6 +24,7 @@ from ...errors import (
     SpotifyFetchError,
     TrackEnqueueError,
 )
+from ...staff import staff_only
 from ..abc import MixinMeta
 from ..cog_utils import CompositeMetaClass
 
@@ -150,6 +151,7 @@ class PlayerCommands(MixinMeta, metaclass=CompositeMetaClass):
     @commands.command(name="bumpplay")
     @commands.guild_only()
     @commands.bot_has_permissions(embed_links=True)
+    @staff_only
     async def command_bumpplay(
         self, ctx: commands.Context, play_now: UserInputOptional[bool] = False, *, query: str
     ):
