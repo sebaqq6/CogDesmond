@@ -898,13 +898,13 @@ class AudioSetCommands(MixinMeta, metaclass=CompositeMetaClass):
     async def command_audioset_maxperuser(self, ctx: commands.Context, amount: int):
         """Max tracks one user can have waiting in the queue, 0 to disable."""
         if amount < 0:
-            return await self.send_embed_msg(ctx, title=_("Amount can't be less than zero."))
+            return await self.send_embed_msg(ctx, title=_("Liczba nie może być mniejsza od zera."))
         await self.config.guild(ctx.guild).maxperuser.set(amount)
         self.hop.limits[ctx.guild.id] = amount
         await self.send_embed_msg(
             ctx,
             title=_("Setting Changed"),
-            description=_("Max queued tracks per user set to {amount}.").format(amount=amount),
+            description=_("Limit utworów w kolejce na osobę: {amount}.").format(amount=amount),
         )
 
     @command_audioset.command(name="notify")

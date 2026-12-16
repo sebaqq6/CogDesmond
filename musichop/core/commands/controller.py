@@ -25,7 +25,7 @@ _ = Translator("Audio", Path(__file__))
 
 
 class PlayerControllerCommands(MixinMeta, metaclass=CompositeMetaClass):
-    @commands.hybrid_command(name="disconnect")
+    @commands.hybrid_command(name="disconnect", description="Rozłącz bota z kanału głosowego.")
     @commands.guild_only()
     @commands.bot_has_permissions(embed_links=True)
     async def command_disconnect(self, ctx: commands.Context):
@@ -41,8 +41,8 @@ class PlayerControllerCommands(MixinMeta, metaclass=CompositeMetaClass):
             ):
                 return await self.send_embed_msg(
                     ctx,
-                    title=_("Unable To Disconnect"),
-                    description=_("Only a DJ or a mod can disconnect the player."),
+                    title=_("Nie można rozłączyć"),
+                    description=_("Tylko DJ lub moderator może rozłączyć odtwarzacz."),
                 )
 
             await self.send_embed_msg(ctx, title=_("Disconnecting..."))
@@ -62,7 +62,7 @@ class PlayerControllerCommands(MixinMeta, metaclass=CompositeMetaClass):
             self._ll_guild_updates.discard(ctx.guild.id)
             await self.api_interface.persistent_queue_api.drop(ctx.guild.id)
 
-    @commands.hybrid_command(name="now")
+    @commands.hybrid_command(name="now", description="Pokaż, co teraz gra.")
     @commands.guild_only()
     @commands.bot_has_permissions(embed_links=True)
     @commands.bot_can_react()
@@ -177,7 +177,7 @@ class PlayerControllerCommands(MixinMeta, metaclass=CompositeMetaClass):
         elif react == "close":
             await message.delete()
 
-    @commands.hybrid_command(name="pause")
+    @commands.hybrid_command(name="pause", description="Wstrzymaj lub wznów utwór.")
     @commands.guild_only()
     @commands.bot_has_permissions(embed_links=True)
     async def command_pause(self, ctx: commands.Context):
@@ -452,7 +452,7 @@ class PlayerControllerCommands(MixinMeta, metaclass=CompositeMetaClass):
         if self._player_check(ctx):
             await self.set_player_settings(ctx)
 
-    @commands.hybrid_command(name="skip")
+    @commands.hybrid_command(name="skip", description="Pomiń swój utwór.")
     @commands.guild_only()
     @commands.bot_has_permissions(embed_links=True)
     async def command_skip(self, ctx: commands.Context, skip_to_track: int = None):
@@ -470,19 +470,19 @@ class PlayerControllerCommands(MixinMeta, metaclass=CompositeMetaClass):
             if not await self.is_requester(ctx, ctx.author):
                 return await self.send_embed_msg(
                     ctx,
-                    title=_("Unable To Skip Tracks"),
-                    description=_("Only the track requester, a DJ or a mod can skip it."),
+                    title=_("Nie można pominąć"),
+                    description=_("Pominąć może tylko osoba, która dodała utwór, DJ lub moderator."),
                 )
             if skip_to_track is not None and skip_to_track > 1:
                 return await self.send_embed_msg(
                     ctx,
-                    title=_("Unable To Skip Tracks"),
-                    description=_("You can only skip the current track."),
+                    title=_("Nie można pominąć"),
+                    description=_("Możesz pominąć tylko obecny utwór."),
                 )
         player.store("notify_channel", ctx.channel.id)
         return await self._skip_action(ctx, skip_to_track)
 
-    @commands.hybrid_command(name="stop")
+    @commands.hybrid_command(name="stop", description="Zatrzymaj muzykę i wyczyść kolejkę.")
     @commands.guild_only()
     @commands.bot_has_permissions(embed_links=True)
     async def command_stop(self, ctx: commands.Context):
@@ -497,8 +497,8 @@ class PlayerControllerCommands(MixinMeta, metaclass=CompositeMetaClass):
         ):
             return await self.send_embed_msg(
                 ctx,
-                title=_("Unable To Stop Player"),
-                description=_("Only a DJ or a mod can stop the music."),
+                title=_("Nie można zatrzymać"),
+                description=_("Tylko DJ lub moderator może zatrzymać muzykę."),
             )
         player.store("notify_channel", ctx.channel.id)
         if (
@@ -710,8 +710,8 @@ class PlayerControllerCommands(MixinMeta, metaclass=CompositeMetaClass):
         ):
             return await self.send_embed_msg(
                 ctx,
-                title=_("Unable To Modify Queue"),
-                description=_("Only a DJ or a mod can remove tracks."),
+                title=_("Nie można zmienić kolejki"),
+                description=_("Tylko DJ lub moderator może usuwać utwory."),
             )
         player.store("notify_channel", ctx.channel.id)
         if isinstance(index_or_url, int):

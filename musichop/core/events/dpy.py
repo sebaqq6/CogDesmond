@@ -336,7 +336,7 @@ class DpyEvents(MixinMeta, metaclass=CompositeMetaClass):
             # Some paths reply nothing, which would leave "thinking..." on screen.
             with contextlib.suppress(discord.HTTPException):
                 if (await ctx.interaction.original_response()).flags.loading:
-                    await ctx.send(_("Done."))
+                    await ctx.send(_("Gotowe."))
         await self.maybe_run_pending_db_tasks(ctx)
 
     async def cog_command_error(self, ctx: commands.Context, error: Exception) -> None:

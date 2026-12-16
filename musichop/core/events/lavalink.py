@@ -320,11 +320,9 @@ class LavalinkEvents(MixinMeta, metaclass=CompositeMetaClass):
                         )
                     else:
                         embed = discord.Embed(
-                            title=_("Track Error"),
+                            title=_("Nie udało się odtworzyć"),
                             colour=await self.bot.get_embed_color(message_channel),
-                            description="{}\n{}".format(
-                                extra["message"].replace("\n", ""), description
-                            ),
+                            description=description,
                         )
                         if current_id:
                             asyncio.create_task(

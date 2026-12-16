@@ -32,10 +32,10 @@ _ = Translator("Audio", Path(__file__))
 
 
 class PlayerCommands(MixinMeta, metaclass=CompositeMetaClass):
-    @commands.hybrid_command(name="play")
+    @commands.hybrid_command(name="play", description="Dodaj utwór po tytule lub linku.")
     @commands.guild_only()
     @commands.bot_has_permissions(embed_links=True)
-    @app_commands.describe(query="Song title or link.")
+    @app_commands.describe(query="Tytuł utworu lub link.")
     async def command_play(self, ctx: commands.Context, *, query: str):
         """Play the specified track or search for a close match.
 
@@ -129,8 +129,8 @@ class PlayerCommands(MixinMeta, metaclass=CompositeMetaClass):
         if self.hop.at_limit(player, ctx.author):
             return await self.send_embed_msg(
                 ctx,
-                title=_("Unable To Play Tracks"),
-                description=_("You already have the maximum number of tracks in the queue."),
+                title=_("Nie można dodać utworu"),
+                description=_("Masz już w kolejce maksymalną liczbę utworów."),
             )
 
         if not await self.maybe_charge_requester(ctx, guild_data["jukebox_price"]):

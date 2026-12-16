@@ -30,7 +30,7 @@ _ = Translator("Audio", Path(__file__))
 
 
 class QueueCommands(MixinMeta, metaclass=CompositeMetaClass):
-    @commands.hybrid_group(name="queue", fallback="show")
+    @commands.hybrid_group(name="queue", fallback="show", description="Pokaż kolejkę utworów.")
     @commands.guild_only()
     @commands.bot_has_permissions(embed_links=True)
     @commands.bot_can_react()
@@ -190,8 +190,8 @@ class QueueCommands(MixinMeta, metaclass=CompositeMetaClass):
         ):
             return await self.send_embed_msg(
                 ctx,
-                title=_("Unable To Clear Queue"),
-                description=_("Only a DJ or a mod can clear the queue."),
+                title=_("Nie można wyczyścić kolejki"),
+                description=_("Tylko DJ lub moderator może wyczyścić kolejkę."),
             )
         async for track in AsyncIter(player.queue):
             await self.api_interface.persistent_queue_api.played(
@@ -218,8 +218,8 @@ class QueueCommands(MixinMeta, metaclass=CompositeMetaClass):
         ):
             return await self.send_embed_msg(
                 ctx,
-                title=_("Unable To Clean Queue"),
-                description=_("Only a DJ or a mod can clean the queue."),
+                title=_("Nie można uporządkować kolejki"),
+                description=_("Tylko DJ lub moderator może porządkować kolejkę."),
             )
         clean_tracks = []
         removed_tracks = 0

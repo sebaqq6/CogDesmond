@@ -131,7 +131,7 @@ class Hop:
         try:
             await self.cog.send_embed_msg(
                 channel,
-                title="Skipped: requester is not in a voice channel",
+                title="Pominięto: osoby dodającej nie ma na kanale głosowym",
                 description=titles,
             )
         except Exception as exc:
