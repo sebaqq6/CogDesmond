@@ -11,7 +11,7 @@ from red_commons.logging import getLogger
 
 from lavalink import NodeNotFound
 
-from redbot.core import commands
+from redbot.core import app_commands, commands
 from redbot.core.commands import UserInputOptional
 from redbot.core.i18n import Translator
 from redbot.core.utils import AsyncIter
@@ -32,9 +32,10 @@ _ = Translator("Audio", Path(__file__))
 
 
 class PlayerCommands(MixinMeta, metaclass=CompositeMetaClass):
-    @commands.command(name="play")
+    @commands.hybrid_command(name="play")
     @commands.guild_only()
     @commands.bot_has_permissions(embed_links=True)
+    @app_commands.describe(query="Song title or link.")
     async def command_play(self, ctx: commands.Context, *, query: str):
         """Play the specified track or search for a close match.
 

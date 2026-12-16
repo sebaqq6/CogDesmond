@@ -18,6 +18,8 @@ covered by the MIT license of the rest of this repository.
 - Track length limit defaults to 10 minutes (`audioset maxlength`), and each
   user can have 3 tracks waiting (`audioset maxperuser`).
 - Disconnects 60 s after the queue runs out.
+- Slash commands: `/play`, `/skip`, `/stop`, `/pause`, `/now`, `/disconnect`
+  and `/queue show`.
 
 Set the DJ role without turning DJ mode on: DJ mode stops everyone else from
 queueing.

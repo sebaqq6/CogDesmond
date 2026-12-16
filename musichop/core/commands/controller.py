@@ -25,7 +25,7 @@ _ = Translator("Audio", Path(__file__))
 
 
 class PlayerControllerCommands(MixinMeta, metaclass=CompositeMetaClass):
-    @commands.command(name="disconnect")
+    @commands.hybrid_command(name="disconnect")
     @commands.guild_only()
     @commands.bot_has_permissions(embed_links=True)
     async def command_disconnect(self, ctx: commands.Context):
@@ -62,7 +62,7 @@ class PlayerControllerCommands(MixinMeta, metaclass=CompositeMetaClass):
             self._ll_guild_updates.discard(ctx.guild.id)
             await self.api_interface.persistent_queue_api.drop(ctx.guild.id)
 
-    @commands.command(name="now")
+    @commands.hybrid_command(name="now")
     @commands.guild_only()
     @commands.bot_has_permissions(embed_links=True)
     @commands.bot_can_react()
@@ -177,7 +177,7 @@ class PlayerControllerCommands(MixinMeta, metaclass=CompositeMetaClass):
         elif react == "close":
             await message.delete()
 
-    @commands.command(name="pause")
+    @commands.hybrid_command(name="pause")
     @commands.guild_only()
     @commands.bot_has_permissions(embed_links=True)
     async def command_pause(self, ctx: commands.Context):
@@ -452,7 +452,7 @@ class PlayerControllerCommands(MixinMeta, metaclass=CompositeMetaClass):
         if self._player_check(ctx):
             await self.set_player_settings(ctx)
 
-    @commands.command(name="skip")
+    @commands.hybrid_command(name="skip")
     @commands.guild_only()
     @commands.bot_has_permissions(embed_links=True)
     async def command_skip(self, ctx: commands.Context, skip_to_track: int = None):
@@ -482,7 +482,7 @@ class PlayerControllerCommands(MixinMeta, metaclass=CompositeMetaClass):
         player.store("notify_channel", ctx.channel.id)
         return await self._skip_action(ctx, skip_to_track)
 
-    @commands.command(name="stop")
+    @commands.hybrid_command(name="stop")
     @commands.guild_only()
     @commands.bot_has_permissions(embed_links=True)
     async def command_stop(self, ctx: commands.Context):

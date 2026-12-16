@@ -180,6 +180,9 @@ _ = _T
 
 class DpyEvents(MixinMeta, metaclass=CompositeMetaClass):
     async def cog_before_invoke(self, ctx: commands.Context) -> None:
+        # Slash commands must be acknowledged within 3 seconds.
+        if ctx.interaction and not ctx.interaction.response.is_done():
+            await ctx.defer()
         await self.cog_ready_event.wait()
         # check for unsupported arch
         # Check on this needs refactoring at a later date
@@ -329,6 +332,11 @@ class DpyEvents(MixinMeta, metaclass=CompositeMetaClass):
                 await self.send_embed_msg(ctx, title=_("No DJ role found. Disabling DJ mode."))
 
     async def cog_after_invoke(self, ctx: commands.Context) -> None:
+        if ctx.interaction:
+            # Some paths reply nothing, which would leave "thinking..." on screen.
+            with contextlib.suppress(discord.HTTPException):
+                if (await ctx.interaction.original_response()).flags.loading:
+                    await ctx.send(_("Done."))
         await self.maybe_run_pending_db_tasks(ctx)
 
     async def cog_command_error(self, ctx: commands.Context, error: Exception) -> None:

@@ -30,7 +30,7 @@ _ = Translator("Audio", Path(__file__))
 
 
 class QueueCommands(MixinMeta, metaclass=CompositeMetaClass):
-    @commands.group(name="queue", invoke_without_command=True)
+    @commands.hybrid_group(name="queue", fallback="show")
     @commands.guild_only()
     @commands.bot_has_permissions(embed_links=True)
     @commands.bot_can_react()
@@ -174,7 +174,7 @@ class QueueCommands(MixinMeta, metaclass=CompositeMetaClass):
                 page = len_queue_pages
         return await menu(ctx, queue_page_list, queue_controls, page=(page - 1))
 
-    @command_queue.command(name="clear")
+    @command_queue.command(name="clear", with_app_command=False)
     async def command_queue_clear(self, ctx: commands.Context):
         """Clears the queue."""
         try:
@@ -202,7 +202,7 @@ class QueueCommands(MixinMeta, metaclass=CompositeMetaClass):
             ctx, title=_("Queue Modified"), description=_("The queue has been cleared.")
         )
 
-    @command_queue.command(name="clean")
+    @command_queue.command(name="clean", with_app_command=False)
     async def command_queue_clean(self, ctx: commands.Context):
         """Removes songs from the queue if the requester is not in the voice channel."""
         try:
@@ -245,7 +245,7 @@ class QueueCommands(MixinMeta, metaclass=CompositeMetaClass):
                 ).format(removed_tracks=removed_tracks),
             )
 
-    @command_queue.command(name="cleanself")
+    @command_queue.command(name="cleanself", with_app_command=False)
     async def command_queue_cleanself(self, ctx: commands.Context):
         """Removes all tracks you requested from the queue."""
 
@@ -278,7 +278,7 @@ class QueueCommands(MixinMeta, metaclass=CompositeMetaClass):
                 ).format(removed_tracks=removed_tracks, member=ctx.author),
             )
 
-    @command_queue.command(name="search")
+    @command_queue.command(name="search", with_app_command=False)
     async def command_queue_search(self, ctx: commands.Context, *, search_words: str):
         """Search the queue."""
         try:
@@ -299,7 +299,7 @@ class QueueCommands(MixinMeta, metaclass=CompositeMetaClass):
             search_page_list.append(embed)
         await menu(ctx, search_page_list)
 
-    @command_queue.command(name="shuffle")
+    @command_queue.command(name="shuffle", with_app_command=False)
     @commands.cooldown(1, 30, commands.BucketType.guild)
     async def command_queue_shuffle(self, ctx: commands.Context):
         """Shuffles the queue."""
