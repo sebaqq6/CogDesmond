@@ -22,7 +22,9 @@ covered by the MIT license of the rest of this repository.
   yt-dlp (installed as a requirement; keep it updated).
 - `summon`, `bumpplay`, `volume`, `repeat`, `shuffle`, `queue shuffle`, `seek`,
   `prev`, `eq`, `bump` and `shuffle bumped`: DJ role or mod only.
-- `pause`: requester, DJ role or mod.
+- `pause`: DJ role or mod only.
+- Live streams can be queued by the DJ role and mods only.
+- A track is skipped 30 s after its requester leaves the channel.
 - Slash commands: `/play`, `/skip`, `/stop`, `/pause`, `/now`, `/disconnect`
   and `/queue show`.
 

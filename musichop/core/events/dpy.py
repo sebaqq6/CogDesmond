@@ -462,6 +462,13 @@ class DpyEvents(MixinMeta, metaclass=CompositeMetaClass):
             self.hop.uninstall()
             self.cog_cleaned_up = True
 
+    @commands.Cog.listener("on_voice_state_update")
+    async def musichop_voice_update(
+        self, member: discord.Member, before: discord.VoiceState, after: discord.VoiceState
+    ) -> None:
+        if before.channel != after.channel:
+            self.hop.voice_update(member)
+
     @commands.Cog.listener()
     async def on_voice_state_update(
         self, member: discord.Member, before: discord.VoiceState, after: discord.VoiceState

@@ -9,9 +9,12 @@ import asyncio
 import lavalink
 from red_commons.logging import getLogger
 
+from .staff import is_staff
+
 log = getLogger("red.cogs.Audio.musichop")
 
 IDLE_DISCONNECT_SECONDS = 60
+REQUESTER_LEFT_SECONDS = 30
 DEFAULT_MAX_PER_USER = 3
 
 
@@ -21,6 +24,7 @@ class Hop:
         self.limits = {}  # guild id -> max queued tracks per user, 0 = off
         self._moving = set()
         self._idle = {}
+        self._left = {}  # guild id -> pending skip after the requester left
         self._orig_play = None
         self._orig_add = None
 
@@ -44,9 +48,10 @@ class Hop:
             lavalink.Player.play = self._orig_play
             lavalink.Player.add = self._orig_add
             self._orig_play = self._orig_add = None
-        for task in self._idle.values():
+        for task in [*self._idle.values(), *self._left.values()]:
             task.cancel()
         self._idle.clear()
+        self._left.clear()
 
     @staticmethod
     def _requester_id(track):
@@ -58,37 +63,43 @@ class Hop:
             return False
         return sum(self._requester_id(t) == requester.id for t in player.queue) >= limit
 
-    def _next_channel(self, player):
+    async def _next_channel(self, player):
         """Drop tracks whose requester can't be followed.
 
-        Returns (channel to play the next track in or None to stay, dropped tracks).
+        Live streams from ordinary users are dropped too: they never end.
+        Returns (channel to play the next track in or None to stay, dropped
+        tracks, dropped streams).
         """
-        dropped = []
+        dropped, streams = [], []
         while player.queue:
             user_id = self._requester_id(player.queue[0])
             if user_id is None or user_id == player.guild.me.id:  # autoplay
-                return None, dropped
+                return None, dropped, streams
             member = player.guild.get_member(user_id)
             channel = member.voice.channel if member and member.voice else None
             if channel and self.cog.can_join_and_speak(channel):
-                return channel, dropped
+                if player.queue[0].is_stream and not await is_staff(self.cog, player.guild, member):
+                    streams.append(player.queue.pop(0))
+                    continue
+                return channel, dropped, streams
             dropped.append(player.queue.pop(0))
-        return None, dropped
+        return None, dropped, streams
 
     async def play(self, player, orig_play):
         guild = player.guild
         if guild.id in self._moving:
             # A move is in progress and will start the next track itself.
             return
-        task = self._idle.pop(guild.id, None)
-        if task:
-            task.cancel()
+        for tasks in (self._idle, self._left):
+            task = tasks.pop(guild.id, None)
+            if task:
+                task.cancel()
         self._moving.add(guild.id)
         try:
             if player.repeat and player.current is not None:
                 player.queue.append(player.current)
                 player.current = None
-            channel, dropped = self._next_channel(player)
+            channel, dropped, streams = await self._next_channel(player)
             if channel and channel != player.channel:
                 await self._move(player, channel)
                 if not self._still_alive(player):
@@ -97,9 +108,53 @@ class Hop:
         finally:
             self._moving.discard(guild.id)
         if dropped:
-            await self._notify_dropped(player, dropped)
+            await self._notify(player, "Pominięto: osoby dodającej nie ma na kanale głosowym", dropped)
+        if streams:
+            await self._notify(player, "Pominięto: transmisje na żywo tylko dla DJ i moderatorów", streams)
         if player.current is None:
             self._idle[guild.id] = asyncio.create_task(self._idle_disconnect(player))
+            return
+        # The requester may have left while the bot was moving.
+        member = guild.get_member(self._requester_id(player.current))
+        if member and not member.bot:
+            self.voice_update(member)
+
+    @staticmethod
+    def _listening(member, player) -> bool:
+        return bool(member and member.voice and member.voice.channel == player.channel)
+
+    def voice_update(self, member):
+        """Start or cancel the skip when the current requester leaves or returns."""
+        guild_id = member.guild.id
+        try:
+            player = lavalink.get_player(guild_id)
+        except (lavalink.errors.PlayerNotFound, lavalink.errors.NodeNotFound):
+            return
+        if player.current is None or self._requester_id(player.current) != member.id:
+            return
+        task = self._left.get(guild_id)
+        if self._listening(member, player):
+            if task:
+                self._left.pop(guild_id).cancel()
+        elif task is None or task.done():
+            self._left[guild_id] = asyncio.create_task(
+                self._skip_if_gone(player, player.current, member.id)
+            )
+
+    async def _skip_if_gone(self, player, track, user_id):
+        await asyncio.sleep(REQUESTER_LEFT_SECONDS)
+        guild = player.guild
+        # Dropped from the dict first, so play() below does not cancel this task.
+        self._left.pop(guild.id, None)
+        if not self._still_alive(player) or player.current is not track:
+            return
+        if self._listening(guild.get_member(user_id), player):
+            return
+        await self._notify(player, "Pominięto: autor utworu wyszedł z kanału", [track])
+        if player.current is not track:
+            return
+        player.current = None  # so that repeat does not queue it again
+        await player.play()
 
     async def _move(self, player, channel):
         # Stop first, so the previous track is not heard in the new channel and
@@ -123,15 +178,15 @@ class Hop:
         except lavalink.errors.PlayerNotFound:
             return False
 
-    async def _notify_dropped(self, player, dropped):
+    async def _notify(self, player, title, tracks):
         channel = player.guild.get_channel_or_thread(player.fetch("notify_channel"))
         if not channel:
             return
-        titles = "\n".join(f"- {t.title}" for t in dropped[:10])
+        titles = "\n".join(f"- {t.title}" for t in tracks[:10])
         try:
             await self.cog.send_embed_msg(
                 channel,
-                title="Pominięto: osoby dodającej nie ma na kanale głosowym",
+                title=title,
                 description=titles,
             )
         except Exception as exc:

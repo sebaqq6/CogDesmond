@@ -1,5 +1,6 @@
 """Commands that change playback for every channel are limited to DJ and mods."""
 import functools
+from types import SimpleNamespace
 
 
 def staff_only(func):
@@ -23,3 +24,12 @@ def staff_only(func):
         return await func(self, ctx, *args, **kwargs)
 
     return wrapper
+
+
+async def is_staff(cog, guild, member) -> bool:
+    """Same rule as ``staff_only``, for places without a command context."""
+    if member.id == guild.owner_id or await cog.bot.is_owner(member):
+        return True
+    if await cog.bot.is_mod(member):
+        return True
+    return await cog._has_dj_role(SimpleNamespace(guild=guild), member)

@@ -16,6 +16,7 @@ from redbot.core.utils import AsyncIter
 from redbot.core.utils.chat_formatting import bold, escape
 
 from ... import ytfallback
+from ...staff import is_staff
 from ...audio_dataclasses import _PARTIALLY_SUPPORTED_MUSIC_EXT, Query
 from ...errors import QueryUnauthorized, SpotifyFetchError, TrackEnqueueError
 from ...utils import Notifier
@@ -556,6 +557,13 @@ class PlayerUtilities(MixinMeta, metaclass=CompositeMetaClass):
                     self.update_player_lock(ctx, False)
                     return await self.send_embed_msg(
                         ctx, title=_("This track is not allowed in this server.")
+                    )
+                elif single_track.is_stream and not await is_staff(self, ctx.guild, ctx.author):
+                    self.update_player_lock(ctx, False)
+                    return await self.send_embed_msg(
+                        ctx,
+                        title=_("Nie można dodać utworu"),
+                        description=_("Transmisje na żywo może dodawać tylko DJ lub moderator."),
                     )
                 elif guild_data["maxlength"] > 0:
                     if self.is_track_length_allowed(single_track, guild_data["maxlength"]):

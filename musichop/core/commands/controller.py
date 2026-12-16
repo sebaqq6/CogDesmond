@@ -181,6 +181,7 @@ class PlayerControllerCommands(MixinMeta, metaclass=CompositeMetaClass):
     @commands.hybrid_command(name="pause", description="Wstrzymaj lub wznów utwór.")
     @commands.guild_only()
     @commands.bot_has_permissions(embed_links=True)
+    @staff_only
     async def command_pause(self, ctx: commands.Context):
         """Pause or resume a playing track."""
         dj_enabled = self._dj_status_cache.setdefault(
@@ -201,16 +202,6 @@ class PlayerControllerCommands(MixinMeta, metaclass=CompositeMetaClass):
                 ctx,
                 title=_("Unable To Manage Tracks"),
                 description=_("You need the DJ role to pause or resume tracks."),
-            )
-        if not (
-            can_skip
-            or await self._has_dj_role(ctx, ctx.author)
-            or await self.is_requester(ctx, ctx.author)
-        ):
-            return await self.send_embed_msg(
-                ctx,
-                title=_("Nie można wstrzymać"),
-                description=_("Wstrzymać może tylko osoba, która dodała utwór, DJ lub moderator."),
             )
         player.store("notify_channel", ctx.channel.id)
         if not player.current:
