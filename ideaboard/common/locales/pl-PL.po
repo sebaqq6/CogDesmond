@@ -148,3 +148,9 @@ msgstr "Oczekujące"
 
 msgid "Cooldown"
 msgstr "Cooldown"
+
+msgid "For"
+msgstr "Za"
+
+msgid "Against"
+msgstr "Przeciw"

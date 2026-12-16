@@ -70,31 +70,25 @@ def vote_bar(up: int, down: int, length: int = BAR_LENGTH) -> str:
     return "🟩" * green + "🟥" * (length - green)
 
 
-def vote_field(bot: Red, conf: GuildSettings, suggestion: Suggestion) -> tuple[str, str]:
-    """Return (name, value) for the single full-width vote field."""
-    up, down = conf.get_emojis(bot)
-    up_count = len(suggestion.upvotes)
-    down_count = len(suggestion.downvotes)
-    total = up_count + down_count
-    up_pct = round(up_count / total * 100) if total else 0
-    down_pct = round(down_count / total * 100) if total else 0
-    value = (
-        f"{vote_bar(up_count, down_count)}\n"
-        f"{up} **{up_count}** ({up_pct}%)  ・  {down} **{down_count}** ({down_pct}%)"
-    )
-    if not total:
-        value += f"\n-# {_('No votes yet')}"
-    return f"📊 {_('Community Vote')}", value
-
-
 def add_vote_fields(
     embed: discord.Embed,
     bot: Red,
     conf: GuildSettings,
     suggestion: Suggestion,
 ) -> None:
-    name, value = vote_field(bot, conf, suggestion)
-    embed.add_field(name=name, value=value, inline=False)
+    """Add the vote bar and two side-by-side code blocks (green = for, red = against)."""
+    up, down = conf.get_emojis(bot)
+    up_count = len(suggestion.upvotes)
+    down_count = len(suggestion.downvotes)
+    total = up_count + down_count
+    up_pct = round(up_count / total * 100) if total else 0
+    down_pct = round(down_count / total * 100) if total else 0
+    bar = vote_bar(up_count, down_count)
+    if not total:
+        bar += f"\n-# {_('No votes yet')}"
+    embed.add_field(name=f"📊 {_('Community Vote')}", value=bar, inline=False)
+    embed.add_field(name=f"{up} {_('For')}", value=f"```diff\n+ {up_count} ({up_pct}%)\n```", inline=True)
+    embed.add_field(name=f"{down} {_('Against')}", value=f"```diff\n- {down_count} ({down_pct}%)\n```", inline=True)
 
 
 def thread_url(guild_id: int | None, suggestion: Suggestion) -> str | None:
