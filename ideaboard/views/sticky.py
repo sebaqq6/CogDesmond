@@ -38,16 +38,16 @@ class SuggestModal(discord.ui.Modal):
     async def on_submit(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True)
         guild, member = interaction.guild, interaction.user
-        set_contextual_locales_from_guild(self.cog.bot, guild)
+        await set_contextual_locales_from_guild(self.cog.bot, guild)
         prefix = (await self.cog.bot.get_valid_prefixes(guild))[0]
         # Re-validate: the state may have changed while the user was typing
         if error := await self.cog.validate_suggester(guild, member, prefix):
             return await interaction.followup.send(error, ephemeral=True)
         title = self.title_input.value.strip()
         content = self.content_input.value.strip()
-        number, message, embed = await self.cog.post_suggestion(guild, member, title, content)
+        number, message, *__ = await self.cog.post_suggestion(guild, member, title, content)
         txt = self.cog.posted_text(number, message, member)
-        await interaction.followup.send(txt, embed=embed, ephemeral=True)
+        await interaction.followup.send(txt, ephemeral=True)
 
     async def on_error(self, interaction: discord.Interaction, error: Exception):
         log.exception("Error in suggestion modal", exc_info=error)
@@ -77,7 +77,7 @@ class StickyView(discord.ui.View):
         guild = interaction.guild
         if guild is None:
             return
-        set_contextual_locales_from_guild(self.cog.bot, guild)
+        await set_contextual_locales_from_guild(self.cog.bot, guild)
         prefix = (await self.cog.bot.get_valid_prefixes(guild))[0]
         # Fail early so the user does not type a whole idea just to be rejected
         if error := await self.cog.validate_suggester(guild, interaction.user, prefix):

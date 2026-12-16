@@ -67,7 +67,7 @@ class Sticky(MixinMeta):
                 with suppress(discord.HTTPException):
                     await channel.get_partial_message(old_id).delete()
 
-            set_contextual_locales_from_guild(self.bot, guild)
+            await set_contextual_locales_from_guild(self.bot, guild)
             embed = build_sticky_embed(self.bot, conf, channel.name)
             message = await channel.send(embed=embed, view=StickyView(self))
             conf.sticky_message_id = message.id

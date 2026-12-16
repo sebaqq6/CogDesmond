@@ -83,11 +83,12 @@ class AdminBase(MixinMeta):
             txt = _("That suggestion does not exist!")
             return await ctx.send(txt)
 
+        # The public message stays in the pending channel, it gets edited after the decision
+        pending_message = None
         try:
-            message = await pending_channel.fetch_message(suggestion.message_id)
-            await message.delete()
+            pending_message = await pending_channel.fetch_message(suggestion.message_id)
         except discord.HTTPException as e:
-            txt = _("I couldn't delete the pending message: {}").format(e.text)
+            txt = _("I couldn't update the pending message: {}").format(e.text)
             await ctx.send(txt)
 
         author = ctx.guild.get_member(suggestion.author_id)
@@ -164,6 +165,13 @@ class AdminBase(MixinMeta):
         if number in conf.suggestions:
             del conf.suggestions[number]
 
+        # Only after the suggestion left the config, so a late vote can't overwrite the result
+        if pending_message:
+            try:
+                await pending_message.edit(embeds=embeds, view=None)
+            except discord.HTTPException as e:
+                log.warning(f"Failed to update the message of suggestion #{number}: {e}")
+
         # The command may have been run inside the thread that was just deleted
         with suppress(discord.HTTPException):
             await ctx.send(_("Suggestion #{} has been approved.").format(number))
@@ -224,11 +232,12 @@ class AdminBase(MixinMeta):
             txt = _("That suggestion does not exist!")
             return await ctx.send(txt)
 
+        # The public message stays in the pending channel, it gets edited after the decision
+        pending_message = None
         try:
-            message = await pending_channel.fetch_message(suggestion.message_id)
-            await message.delete()
+            pending_message = await pending_channel.fetch_message(suggestion.message_id)
         except discord.HTTPException as e:
-            txt = _("I couldn't delete the pending message: {}").format(e.text)
+            txt = _("I couldn't update the pending message: {}").format(e.text)
             await ctx.send(txt)
 
         author = ctx.guild.get_member(suggestion.author_id)
@@ -304,6 +313,13 @@ class AdminBase(MixinMeta):
 
         if number in conf.suggestions:
             del conf.suggestions[number]
+
+        # Only after the suggestion left the config, so a late vote can't overwrite the result
+        if pending_message:
+            try:
+                await pending_message.edit(embeds=embeds, view=None)
+            except discord.HTTPException as e:
+                log.warning(f"Failed to update the message of suggestion #{number}: {e}")
 
         with suppress(discord.HTTPException):
             await ctx.send(_("Suggestion #{} has been rejected.").format(number))

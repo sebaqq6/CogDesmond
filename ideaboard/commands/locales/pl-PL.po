@@ -950,3 +950,6 @@ msgstr "Numer sugestii (niepotrzebny w wątku sugestii)"
 
 msgid "Reason"
 msgstr "Powód"
+
+msgid "I couldn't update the pending message: {}"
+msgstr "Nie mogłem zaktualizować wiadomości z sugestią: {}"

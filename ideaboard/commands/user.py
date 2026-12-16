@@ -209,25 +209,25 @@ class User(MixinMeta):
             with suppress(discord.NotFound, discord.Forbidden):
                 await ctx.message.delete()
 
-        number, message, embed = await self.post_suggestion(ctx.guild, ctx.author, "", content)
+        number, message, *__ = await self.post_suggestion(ctx.guild, ctx.author, "", content)
         txt = self.posted_text(number, message, ctx.author, "idea" if ctx.invoked_with == "idea" else "suggestion")
 
         if ctx.interaction:
             try:
-                await ctx.interaction.response.send_message(txt, embed=embed, ephemeral=True)
+                await ctx.interaction.response.send_message(txt, ephemeral=True)
             except discord.NotFound:
                 try:
-                    await ctx.interaction.followup.send(txt, embed=embed, ephemeral=True)
+                    await ctx.interaction.followup.send(txt, ephemeral=True)
                 except discord.NotFound:
                     try:
-                        await ctx.author.send(txt, embed=embed)
+                        await ctx.author.send(txt)
                     except discord.Forbidden:
-                        await ctx.channel.send(txt, embed=embed)
+                        await ctx.channel.send(txt)
         else:
             try:
-                await ctx.author.send(txt, embed=embed)
+                await ctx.author.send(txt)
             except discord.Forbidden:
-                await ctx.channel.send(txt, embed=embed, delete_after=10)
+                await ctx.channel.send(txt, delete_after=10)
 
     @commands.hybrid_command(
         name="ideastats",

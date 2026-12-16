@@ -1,12 +1,10 @@
 import logging
-from contextlib import suppress
 
 import discord
 from redbot.core import commands
 from redbot.core.i18n import Translator
 
 from ..abc import MixinMeta
-from ..common.embeds import build_decision_embeds
 
 log = logging.getLogger("red.vrt.ideaboard.listeners")
 
@@ -54,50 +52,51 @@ class Listeners(MixinMeta):
             return
         self.schedule_sticky(message.guild.id)
 
+    # Raw events also fire for messages that are not cached (e.g. posted before a restart)
     @commands.Cog.listener()
-    async def on_message_delete(self, message: discord.Message) -> None:
-        """Check if the message deleted was a suggestions"""
-        if message.guild is None:
+    async def on_raw_message_delete(self, payload: discord.RawMessageDeleteEvent) -> None:
+        await self.drop_suggestions(payload.guild_id, {payload.message_id})
+
+    @commands.Cog.listener()
+    async def on_raw_bulk_message_delete(self, payload: discord.RawBulkMessageDeleteEvent) -> None:
+        await self.drop_suggestions(payload.guild_id, payload.message_ids)
+
+    async def drop_suggestions(self, guild_id: int | None, message_ids: set[int]) -> None:
+        """Forget open suggestions whose message was deleted (moderation) and remove their threads."""
+        if not self.initialized or not (guild := self.bot.get_guild(guild_id or 0)):
             return
-        conf = self.db.get_conf(message.guild)
-        for num, suggestion in conf.suggestions.copy().items():
-            if suggestion.message_id != message.id:
-                continue
-            profile = conf.get_profile(suggestion.author_id)
-            profile.suggestions_made -= 1
-            for uid in suggestion.upvotes:
-                profile = conf.get_profile(uid)
-                profile.upvotes -= 1
-            for uid in suggestion.downvotes:
-                profile = conf.get_profile(uid)
-                profile.downvotes -= 1
+        conf = self.db.configs.get(guild.id)
+        if not conf:
+            return
+        removed = {n: s for n, s in conf.suggestions.items() if s.message_id in message_ids}
+        if not removed:
+            return
 
-            if thread_id := suggestion.thread_id:
-                thread = await message.guild.fetch_channel(thread_id)
-                if thread:
-                    with suppress(discord.HTTPException):
-                        if conf.delete_threads:
-                            await thread.delete()
-                        else:
-                            newname = thread.name + _(" [Deleted]")
-                            embeds = build_decision_embeds(
-                                bot=self.bot,
-                                conf=conf,
-                                suggestion=suggestion,
-                                number=num,
-                                status="deleted",
-                                approver=None,
-                                reason=None,
-                                thread=None,
-                                author=message.guild.get_member(suggestion.author_id),
-                            )
-                            await thread.send(embeds=embeds)
-                            await thread.edit(archived=True, locked=True, name=newname)
-
+        # Update the config first, so nothing else can act on these suggestions while threads are deleted
+        for num, suggestion in removed.items():
             del conf.suggestions[num]
-            log.info(f"Suggestion #{num} had its message deleted in {message.guild.name} ({message.guild.id})")
-            await self.save()
-            break
+            author = conf.get_profile(suggestion.author_id)
+            author.suggestions_made -= 1
+            author.upvotes_received -= len(suggestion.upvotes)
+            author.downvotes_received -= len(suggestion.downvotes)
+            for uid in suggestion.upvotes:
+                conf.get_profile(uid).upvotes -= 1
+            for uid in suggestion.downvotes:
+                conf.get_profile(uid).downvotes -= 1
+        await self.save()
+
+        # The thread is deleted and the content is never posted again
+        for num, suggestion in removed.items():
+            log.info(f"Suggestion #{num} had its message deleted in {guild.name} ({guild.id})")
+            if not suggestion.thread_id:
+                continue
+            try:
+                thread = await guild.fetch_channel(suggestion.thread_id)
+                await thread.delete()
+            except discord.NotFound:
+                pass
+            except discord.HTTPException as e:
+                log.warning(f"Failed to delete the thread of suggestion #{num}: {e}")
 
     @commands.Cog.listener()
     async def on_member_remove(self, member: discord.Member):
