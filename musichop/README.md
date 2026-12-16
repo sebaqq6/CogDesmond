@@ -17,7 +17,8 @@ covered by the MIT license of the rest of this repository.
   mod only.
 - Track length limit defaults to 10 minutes (`audioset maxlength`), and each
   user can have 3 tracks waiting (`audioset maxperuser`).
-- Disconnects 60 s after the queue runs out.
+- Disconnects after about 60 s with nothing to play (queue ran out, `stop`, `summon`
+  or a search with no pick).
 - When Lavalink fails on a YouTube video, the audio address is resolved with
   yt-dlp (installed as a requirement; keep it updated).
 - `summon`, `bumpplay`, `volume`, `repeat`, `shuffle`, `queue shuffle`, `seek`,

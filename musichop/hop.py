@@ -14,6 +14,7 @@ from .staff import is_staff
 log = getLogger("red.cogs.Audio.musichop")
 
 IDLE_DISCONNECT_SECONDS = 60
+IDLE_CHECK_SECONDS = 10
 REQUESTER_LEFT_SECONDS = 30
 DEFAULT_MAX_PER_USER = 3
 
@@ -25,6 +26,7 @@ class Hop:
         self._moving = set()
         self._idle = {}
         self._left = {}  # guild id -> pending skip after the requester left
+        self._watcher = None
         self._orig_play = None
         self._orig_add = None
 
@@ -42,12 +44,16 @@ class Hop:
 
         lavalink.Player.play = play
         lavalink.Player.add = add
+        self._watcher = asyncio.create_task(self._watch_idle())
 
     def uninstall(self):
         if self._orig_play is not None:
             lavalink.Player.play = self._orig_play
             lavalink.Player.add = self._orig_add
             self._orig_play = self._orig_add = None
+        if self._watcher:
+            self._watcher.cancel()
+            self._watcher = None
         for task in [*self._idle.values(), *self._left.values()]:
             task.cancel()
         self._idle.clear()
@@ -112,7 +118,7 @@ class Hop:
         if streams:
             await self._notify(player, "Pominięto: transmisje na żywo tylko dla DJ i moderatorów", streams)
         if player.current is None:
-            self._idle[guild.id] = asyncio.create_task(self._idle_disconnect(player))
+            self._start_idle(player)
             return
         # The requester may have left while the bot was moving.
         member = guild.get_member(self._requester_id(player.current))
@@ -158,10 +164,10 @@ class Hop:
 
     async def _move(self, player, channel):
         # Stop first, so the previous track is not heard in the new channel and
-        # move_to() does not resume it.
+        # move_to() does not resume it. No event: the queue has not ended.
         player.current = None
         player.position = 0
-        await player.node.stop(player.guild.id)
+        await player.node.no_event_stop(player.guild.id)
         deaf = await self.cog.config.guild(player.guild).auto_deafen()
         await player.move_to(channel, self_deaf=deaf)
         for _ in range(50):
@@ -192,9 +198,35 @@ class Hop:
         except Exception as exc:
             log.debug("Could not send the skipped tracks notice", exc_info=exc)
 
+    def _start_idle(self, player):
+        self._idle[player.guild.id] = asyncio.create_task(self._idle_disconnect(player))
+
+    def check_idle(self):
+        """Start the countdown for every connected player with nothing to play.
+
+        Covers the ways into that state which never reach play(): stop, summon,
+        a search with no pick, a track that failed to load.
+        """
+        for player in lavalink.all_players():
+            guild_id = player.guild.id
+            busy = player.current is not None or player.queue or guild_id in self._moving
+            task = self._idle.get(guild_id)
+            if not busy and (task is None or task.done()):
+                self._start_idle(player)
+            elif busy and task:
+                self._idle.pop(guild_id).cancel()
+
+    async def _watch_idle(self):
+        while True:
+            try:
+                self.check_idle()
+            except Exception as exc:
+                log.debug("Idle player check failed", exc_info=exc)
+            await asyncio.sleep(IDLE_CHECK_SECONDS)
+
     async def _idle_disconnect(self, player):
         await asyncio.sleep(IDLE_DISCONNECT_SECONDS)
         self._idle.pop(player.guild.id, None)
         if self._still_alive(player) and player.current is None and not player.queue:
-            await player.stop()
+            # No player.stop() first: it would announce "Queue ended" again.
             await player.disconnect()
