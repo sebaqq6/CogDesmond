@@ -181,20 +181,17 @@ class QueueCommands(MixinMeta, metaclass=CompositeMetaClass):
             player = lavalink.get_player(ctx.guild.id)
         except (NodeNotFound, PlayerNotFound):
             return await self.send_embed_msg(ctx, title=_("There's nothing in the queue."))
-        dj_enabled = self._dj_status_cache.setdefault(
-            ctx.guild.id, await self.config.guild(ctx.guild).dj_enabled()
-        )
         if not self._player_check(ctx) or not player.queue:
             return await self.send_embed_msg(ctx, title=_("There's nothing in the queue."))
-        if (
-            dj_enabled
-            and not await self._can_instaskip(ctx, ctx.author)
-            and not await self.is_requester_alone(ctx)
+        # The queue is shared by every channel.
+        if not (
+            await self._has_dj_role(ctx, ctx.author)
+            or await self._can_instaskip(ctx, ctx.author)
         ):
             return await self.send_embed_msg(
                 ctx,
                 title=_("Unable To Clear Queue"),
-                description=_("You need the DJ role to clear the queue."),
+                description=_("Only a DJ or a mod can clear the queue."),
             )
         async for track in AsyncIter(player.queue):
             await self.api_interface.persistent_queue_api.played(
