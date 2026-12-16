@@ -123,7 +123,9 @@ class User(MixinMeta):
         channel = guild.get_channel(conf.pending)
         profile = conf.get_profile(member)
 
-        suggestion_number = conf.counter + 1
+        # Reserve the number before any await so concurrent submissions never share it
+        conf.counter += 1
+        suggestion_number = conf.counter
         profile.last_suggestion = datetime.now()
 
         suggestion_id = str(uuid4())
@@ -150,6 +152,7 @@ class User(MixinMeta):
         embed = make_embed()
         view = VoteView(self, guild, suggestion_number, suggestion_id)
         message = await channel.send(embed=embed, view=view)
+        self.views.append(view)
         suggestion.message_id = message.id
         if conf.discussion_threads:
             try:
@@ -165,7 +168,6 @@ class User(MixinMeta):
                 log.warning(f"Missing permissions to create a discussion thread in {guild}")
 
         conf.suggestions[suggestion_number] = suggestion
-        conf.counter = suggestion_number
         profile.suggestions_made += 1
         await self.save()
         return suggestion_number, message, embed

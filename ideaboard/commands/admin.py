@@ -209,6 +209,7 @@ class Admin(MixinMeta):
                     )
                     view = VoteView(self, ctx.guild, num, suggestion.id)
                     message = await channel.send(embed=embed, view=view)
+                    self.views.append(view)
                     conf.suggestions[num].message_id = message.id
                     if conf.discussion_threads:
                         name = _("Suggestion #{} Discussion").format(num)

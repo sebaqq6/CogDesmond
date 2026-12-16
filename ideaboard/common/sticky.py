@@ -69,7 +69,10 @@ class Sticky(MixinMeta):
 
             await set_contextual_locales_from_guild(self.bot, guild)
             embed = build_sticky_embed(self.bot, conf, channel.name)
-            message = await channel.send(embed=embed, view=StickyView(self))
+            # A stopped view is not bound to the message: clicks go to the persistent view of the loaded cog
+            view = StickyView(self)
+            view.stop()
+            message = await channel.send(embed=embed, view=view)
             conf.sticky_message_id = message.id
             await self.save()
 

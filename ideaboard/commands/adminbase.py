@@ -382,6 +382,7 @@ class AdminBase(MixinMeta):
                     )
                     view = VoteView(self, ctx.guild, number, suggestion.id)
                     message = await pending.send(embed=embed, view=view)
+                    self.views.append(view)
                     conf.suggestions[number].message_id = message.id
                     await self.save()
                     await msg.edit(content=_("Suggestion #{} has been reposted.").format(number))
@@ -487,6 +488,7 @@ class AdminBase(MixinMeta):
 
         view = VoteView(self, ctx.guild, number, suggestion.id)
         await message.edit(view=view)
+        self.views.append(view)
         await ctx.send(_("Suggestion #{} has been refreshed.").format(number), ephemeral=True)
 
     @reject_suggestion.autocomplete("number")

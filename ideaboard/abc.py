@@ -17,6 +17,7 @@ class MixinMeta(ABC):
     def __init__(self, *_args):
         self.bot: Red
         self.db: DB
+        self.views: list[discord.ui.View]
 
     @abstractmethod
     async def save(self) -> None:
