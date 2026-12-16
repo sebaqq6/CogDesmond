@@ -15,6 +15,7 @@ from redbot.core.i18n import Translator
 from redbot.core.utils import AsyncIter
 from redbot.core.utils.chat_formatting import bold, escape
 
+from ... import ytfallback
 from ...audio_dataclasses import _PARTIALLY_SUPPORTED_MUSIC_EXT, Query
 from ...errors import QueryUnauthorized, SpotifyFetchError, TrackEnqueueError
 from ...utils import Notifier
@@ -403,6 +404,10 @@ class PlayerUtilities(MixinMeta, metaclass=CompositeMetaClass):
             playlist_data = result.playlist_info
             if not enqueue:
                 return tracks
+            if not tracks and result.exception_message and query.single_track:
+                fallback = await ytfallback.load(player, query.uri)
+                if fallback:
+                    tracks, index = [fallback], None
             if not tracks:
                 self.update_player_lock(ctx, False)
                 title = _("Nothing found.")

@@ -10,6 +10,7 @@ from discord.backoff import ExponentialBackoff
 from red_commons.logging import getLogger
 
 from redbot.core.i18n import Translator, set_contextual_locales_from_guild
+from ... import ytfallback
 from ...errors import DatabaseError, TrackEnqueueError
 from ..abc import MixinMeta
 from ..cog_utils import CompositeMetaClass
@@ -254,6 +255,11 @@ class LavalinkEvents(MixinMeta, metaclass=CompositeMetaClass):
             lavalink.LavalinkEvents.TRACK_EXCEPTION,
             lavalink.LavalinkEvents.TRACK_STUCK,
         ]:
+            if (
+                event_type == lavalink.LavalinkEvents.TRACK_EXCEPTION
+                and await ytfallback.replace_failed(player, current_track)
+            ):
+                return
             message_channel = player.fetch("notify_channel")
             while True:
                 if current_track in player.queue:

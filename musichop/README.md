@@ -18,6 +18,8 @@ covered by the MIT license of the rest of this repository.
 - Track length limit defaults to 10 minutes (`audioset maxlength`), and each
   user can have 3 tracks waiting (`audioset maxperuser`).
 - Disconnects 60 s after the queue runs out.
+- When Lavalink fails on a YouTube video, the audio address is resolved with
+  yt-dlp (installed as a requirement; keep it updated).
 - Slash commands: `/play`, `/skip`, `/stop`, `/pause`, `/now`, `/disconnect`
   and `/queue show`.
 

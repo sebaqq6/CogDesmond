@@ -5,5 +5,6 @@
     "description": "Fork of Red's core Audio cog (GPL-3.0). Unload core audio before loading.",
     "install_msg": "Unload core audio first: [p]unload audio",
     "min_bot_version": "3.5.24",
+    "requirements": ["yt-dlp"],
     "end_user_data_statement": "Same data as Red's core Audio cog: Discord user IDs for playlists and queue history."
 }
