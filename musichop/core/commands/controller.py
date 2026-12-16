@@ -698,26 +698,20 @@ class PlayerControllerCommands(MixinMeta, metaclass=CompositeMetaClass):
     @commands.bot_has_permissions(embed_links=True)
     async def command_remove(self, ctx: commands.Context, index_or_url: Union[int, str]):
         """Remove a specific track number from the queue."""
-        dj_enabled = self._dj_status_cache.setdefault(
-            ctx.guild.id, await self.config.guild(ctx.guild).dj_enabled()
-        )
         if not self._player_check(ctx):
             return await self.send_embed_msg(ctx, title=_("Nothing playing."))
         player = lavalink.get_player(ctx.guild.id)
-        can_skip = await self._can_instaskip(ctx, ctx.author)
         if not player.queue:
             return await self.send_embed_msg(ctx, title=_("Nothing queued."))
-        if dj_enabled and not can_skip:
+        # The queue is shared by every channel.
+        if not (
+            await self._has_dj_role(ctx, ctx.author)
+            or await self._can_instaskip(ctx, ctx.author)
+        ):
             return await self.send_embed_msg(
                 ctx,
                 title=_("Unable To Modify Queue"),
-                description=_("You need the DJ role to remove tracks."),
-            )
-        if (not ctx.author.voice or ctx.author.voice.channel != player.channel) and not can_skip:
-            return await self.send_embed_msg(
-                ctx,
-                title=_("Unable To Modify Queue"),
-                description=_("You must be in the voice channel to manage the queue."),
+                description=_("Only a DJ or a mod can remove tracks."),
             )
         player.store("notify_channel", ctx.channel.id)
         if isinstance(index_or_url, int):
