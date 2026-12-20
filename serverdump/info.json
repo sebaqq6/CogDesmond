@@ -1,0 +1,11 @@
+{
+    "name": "ServerDump",
+    "author": ["Desmond"],
+    "short": "Read-only live view of a guild for a local AI agent via a unix socket.",
+    "description": "Local-only, read-only whitelist API: guild, roles, channels, members, messages, attachments, bans, audit log. Never writes to Discord.",
+    "end_user_data_statement": "This cog does not store any user data. It returns live Discord data (including message content) to a local client on request.",
+    "min_bot_version": "3.5.0",
+    "hidden": false,
+    "disabled": false,
+    "type": "COG"
+}
