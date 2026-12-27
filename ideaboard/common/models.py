@@ -24,6 +24,17 @@ class Suggestion(Base):
     upvotes: list[int] = []
     downvotes: list[int] = []
 
+    @property
+    def created_local(self) -> datetime:
+        """Creation time as naive local time (`created` is saved naive, but stay safe for aware values)."""
+        if self.created.tzinfo is not None:
+            return self.created.astimezone().replace(tzinfo=None)
+        return self.created
+
+    @property
+    def total_votes(self) -> int:
+        return len(self.upvotes) + len(self.downvotes)
+
 
 class Profile(Base):
     suggestions_made: int = 0
@@ -75,6 +86,10 @@ class GuildSettings(Base):
     # Sticky "Submit suggestion" message kept at the bottom of the pending channel
     sticky_enabled: bool = False
     sticky_message_id: int = 0
+    # Auto-reject suggestions with fewer than `auto_reject_min_votes` votes (up + down)
+    # after `auto_reject_days` days; 0 disables
+    auto_reject_days: int = 0
+    auto_reject_min_votes: int = 0
 
     # Roles required to make suggestions and vote
     vote_roles: list[int] = []

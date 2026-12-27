@@ -154,3 +154,7 @@ msgstr "Za"
 
 msgid "Against"
 msgstr "Przeciw"
+
+# Auto-reject (added manually, regenerate with redgettext to get references)
+msgid "Rejected automatically"
+msgstr "Odrzucono automatycznie"

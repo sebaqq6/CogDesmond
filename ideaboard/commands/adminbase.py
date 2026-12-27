@@ -1,5 +1,6 @@
 import logging
 from contextlib import suppress
+from datetime import datetime, timedelta
 from io import StringIO
 
 import discord
@@ -240,11 +241,72 @@ class AdminBase(MixinMeta):
             txt = _("I couldn't update the pending message: {}").format(e.text)
             await ctx.send(txt)
 
-        author = ctx.guild.get_member(suggestion.author_id)
+        error = await self.finalize_rejection(
+            guild=ctx.guild,
+            number=number,
+            rejected_channel=rejected_channel,
+            pending_message=pending_message,
+            approver=ctx.author,
+            reason=reason,
+        )
+        if error:
+            return await ctx.send(error)
+
+        with suppress(discord.HTTPException):
+            await ctx.send(_("Suggestion #{} has been rejected.").format(number))
+
+        await self.save()
+
+    async def finalize_rejection(
+        self,
+        guild: discord.Guild,
+        number: int,
+        rejected_channel: discord.TextChannel,
+        pending_message: discord.Message | None,
+        approver: discord.Member | None,
+        reason: str | None,
+    ) -> str | None:
+        """Reject a suggestion: post the decision, close the thread, update stats, DM the author.
+
+        Shared by the reject command and the auto-reject loop (approver=None).
+        Returns an error message, or None on success. Does not save the config.
+        """
+        conf = self.db.get_conf(guild)
+        # Take the suggestion out of the config right away, so a concurrent decision
+        # (or a late vote) can't act on it while we await below
+        suggestion = conf.suggestions.pop(number, None)
+        if not suggestion:
+            return _("That suggestion does not exist!")
+        auto = approver is None
+
+        def decision_embeds(thread: discord.Thread | None) -> list[discord.Embed]:
+            return build_decision_embeds(
+                bot=self.bot,
+                conf=conf,
+                suggestion=suggestion,
+                number=number,
+                status="rejected",
+                approver=approver,
+                reason=reason,
+                thread=thread,
+                author=author,
+                auto=auto,
+            )
+
+        author = guild.get_member(suggestion.author_id)
+
+        try:
+            message = await rejected_channel.send(embeds=decision_embeds(None))
+        except (discord.Forbidden, discord.NotFound) as e:
+            conf.suggestions[number] = suggestion  # Nothing happened yet, keep it pending
+            if isinstance(e, discord.Forbidden):
+                return _("I do not have the required permissions to send messages in the denied suggestions channel.")
+            return _("The denied suggestions channel no longer exists!")
+
         thread: discord.Thread | None = None
         if suggestion.thread_id:
             with suppress(discord.NotFound):
-                thread = await ctx.guild.fetch_channel(suggestion.thread_id)
+                thread = await guild.fetch_channel(suggestion.thread_id)
                 if thread:
                     if conf.delete_threads:
                         with suppress(discord.HTTPException):
@@ -253,43 +315,14 @@ class AdminBase(MixinMeta):
                     else:
                         # Close and lock the thread
                         newname = thread.name + _(" [Rejected]")
-                        embeds = build_decision_embeds(
-                            bot=self.bot,
-                            conf=conf,
-                            suggestion=suggestion,
-                            number=number,
-                            status="rejected",
-                            approver=ctx.author,
-                            reason=reason,
-                            thread=None,
-                            author=author,
-                        )
                         with suppress(discord.HTTPException):
-                            await thread.send(embeds=embeds)
+                            await thread.send(embeds=decision_embeds(None))
                             await thread.edit(archived=True, locked=True, name=newname)
+        if thread is not None:
+            # Add the thread link to the decision now that we know it survived
+            with suppress(discord.HTTPException):
+                await message.edit(embeds=decision_embeds(thread))
 
-        embeds = build_decision_embeds(
-            bot=self.bot,
-            conf=conf,
-            suggestion=suggestion,
-            number=number,
-            status="rejected",
-            approver=ctx.author,
-            reason=reason,
-            thread=thread,
-            author=author,
-        )
-
-        try:
-            message = await rejected_channel.send(embeds=embeds)
-        except discord.Forbidden:
-            txt = _("I do not have the required permissions to send messages in the denied suggestions channel.")
-            return await ctx.send(txt)
-        except discord.NotFound:
-            txt = _("The denied suggestions channel no longer exists!")
-            return await ctx.send(txt)
-
-        # Add stats to users before deleting the suggestion from config
         profile = conf.get_profile(suggestion.author_id)
         profile.suggestions_denied += 1
 
@@ -301,30 +334,74 @@ class AdminBase(MixinMeta):
             profile = conf.get_profile(uid)
             profile.wins += 1
 
-        member = ctx.guild.get_member(suggestion.author_id)
-        if member and conf.dm:
+        if author and conf.dm:
             txt = _("Your [suggestion #{}]({}) has been rejected!").format(number, message.jump_url)
             if reason:
                 txt += _("\nReason: {}").format(reason)
-            try:
-                await member.send(txt)
-            except discord.Forbidden:
-                pass
+            with suppress(discord.HTTPException):
+                await author.send(txt)
 
-        if number in conf.suggestions:
-            del conf.suggestions[number]
-
-        # Only after the suggestion left the config, so a late vote can't overwrite the result
         if pending_message:
             try:
-                await pending_message.edit(embeds=embeds, view=None)
+                await pending_message.edit(embeds=decision_embeds(thread), view=None)
             except discord.HTTPException as e:
                 log.warning(f"Failed to update the message of suggestion #{number}: {e}")
+        return None
 
-        with suppress(discord.HTTPException):
-            await ctx.send(_("Suggestion #{} has been rejected.").format(number))
+    async def auto_reject_stale(self) -> None:
+        """Reject pending suggestions that got too few votes (up + down) within the configured days."""
+        now = datetime.now()
+        changed = False
+        for gid, conf in list(self.db.configs.items()):
+            if not conf.auto_reject_days or not conf.auto_reject_min_votes or not conf.suggestions:
+                continue
+            guild = self.bot.get_guild(gid)
+            if not guild:
+                continue
+            pending_channel = guild.get_channel(conf.pending)
+            rejected_channel = guild.get_channel(conf.rejected)
+            if not pending_channel or not rejected_channel:
+                log.warning(f"Auto-reject skipped in {guild.name}: pending or rejected channel is missing")
+                continue
+            cutoff = now - timedelta(days=conf.auto_reject_days)
+            for number in sorted(conf.suggestions):
+                suggestion = conf.suggestions.get(number)
+                if not suggestion:
+                    continue
+                if suggestion.created_local > cutoff:
+                    continue
+                votes = suggestion.total_votes
+                if votes >= conf.auto_reject_min_votes:
+                    continue
 
-        await self.save()
+                pending_message = None
+                try:
+                    pending_message = await pending_channel.fetch_message(suggestion.message_id)
+                except discord.HTTPException as e:
+                    log.warning(f"Auto-reject: couldn't fetch the message of suggestion #{number}: {e}")
+
+                reason = _("Not enough votes: {} of the required {} within {} days.").format(
+                    votes, conf.auto_reject_min_votes, conf.auto_reject_days
+                )
+                try:
+                    error = await self.finalize_rejection(
+                        guild=guild,
+                        number=number,
+                        rejected_channel=rejected_channel,
+                        pending_message=pending_message,
+                        approver=None,
+                        reason=reason,
+                    )
+                except Exception as e:
+                    log.exception(f"Auto-reject of suggestion #{number} in {guild.name} failed", exc_info=e)
+                    continue
+                if error:
+                    log.warning(f"Auto-reject of suggestion #{number} in {guild.name} failed: {error}")
+                    continue
+                changed = True
+                log.info(f"Auto-rejected suggestion #{number} in {guild.name} ({votes} votes)")
+        if changed:
+            await self.save()
 
     @commands.hybrid_command(
         name="viewvotes",

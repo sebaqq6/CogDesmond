@@ -97,7 +97,7 @@ const STATUS = { pending:["🕐","Pending Approval"], approved:["✅","Approved"
 // Polish texts (as in pl-PL.po) – replace with your own to see the effect
 const T = {
   suggestion:"Sugestia #{n}", postedBy:"Autor: {name}", anon:"Opublikowano anonimowo", status:"Status",
-  approvedBy:"Zatwierdził {name}", rejectedBy:"Odrzucił {name}", reason:"Powód", reasonRej:"Powód odrzucenia",
+  approvedBy:"Zatwierdził {name}", rejectedBy:"Odrzucił {name}", rejectedAuto:"Odrzucono automatycznie", reason:"Powód", reasonRej:"Powód odrzucenia",
   decisionDate:"Data decyzji", thread:"Wątek", discussion:"Dyskusja", vote:"Głosowanie społeczności", noVotes:"Brak głosów",
   statusLabel:{pending:"Oczekuje na zatwierdzenie",approved:"Zatwierdzono",rejected:"Odrzucono",deleted:"Usunięto"},
   gone:"Autor sugestii nie jest już na serwerze."
@@ -194,7 +194,7 @@ function build(){
   });
 
   // --- decision embeds (embeds.build_decision_embeds)
-  const decision = (status)=>{
+  const decision = (status, auto=false)=>{
     const rev = status==="approved" || !anon || reveal;
     const proposal = {
       color:COLORS[status], desc:body(status,S.content),
@@ -203,13 +203,13 @@ function build(){
       footer: rev?{text:fmt(T.postedBy,{name:S.author.display+(S.author.display===S.author.handle?"":" (@"+S.author.handle+")")}), icon:S.author.name}:{text:T.anon},
       ts:created };
     const f=[];
-    const reason = status==="approved"?S.reasonApproved:S.reasonRejected;
+    const reason = auto ? "Za mało głosów: 2 z wymaganych 5 w ciągu 7 dni." : (status==="approved"?S.reasonApproved:S.reasonRejected);
     f.push({name:"💬 "+(status==="rejected"?T.reasonRej:T.reason), value:quote(reason)});
     f.push({name:"📅 "+T.decisionDate, value:"24 listopada 2026 14:40\n-# za chwilę", inline:true});
     f.push({name:"🧵 "+T.thread, value:`[${T.discussion}](#)`, inline:true});
     const details = {
       color:COLORS[status],
-      author:{name: fmt(status==="approved"?T.approvedBy:T.rejectedBy,{name:S.mod.display}), icon:S.mod.name},
+      author: auto ? {name:T.rejectedAuto, icon:"IdeaBoard"} : {name: fmt(status==="approved"?T.approvedBy:T.rejectedBy,{name:S.mod.display}), icon:S.mod.name},
       fields:f };
     return [proposal, details];
   };
@@ -272,6 +272,10 @@ function build(){
   h += section("4. Rejected suggestion – rejected channel", "commands/adminbase.py → reject + build_decision_embeds(status=rejected)",
     message({embeds:decision("rejected")}) +
     message({tag:"reply to the command", content:"Sugestia #42 została odrzucona."}));
+
+  h += section("4b. Auto-rejected suggestion (too few votes) – rejected channel", "commands/adminbase.py → auto_reject_stale (hourly loop) + build_decision_embeds(auto=True)",
+    message({embeds:decision("rejected", true)}) +
+    message({user:"IdeaBoard", content:"Sugestie z liczbą głosów mniejszą niż 5 po 7 dniach będą odrzucane automatycznie.", tag:"reply to ideaset autoreject 7 5"}));
 
   h += section("5. Message in the discussion thread (after decision, delete_threads = off)", "commands/adminbase.py → approve/reject; listener.on_message_delete (status=deleted)",
     message({embeds:decision("approved")}) +

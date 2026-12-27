@@ -2,6 +2,7 @@ import asyncio
 import logging
 import typing as t
 from contextlib import suppress
+from datetime import datetime, timedelta
 from io import StringIO
 
 import discord
@@ -83,6 +84,15 @@ class Admin(MixinMeta):
             conf.base_cooldown,
             "\n".join(f"{r}: {c}s" for r, c in cooldown_roles.items()) if cooldown_roles else _("None Set"),
         ) + "```"
+        embed.add_field(name=name, value=value, inline=False)
+
+        name = _("Auto-Reject")
+        if conf.auto_reject_days and conf.auto_reject_min_votes:
+            value = _("Suggestions with fewer than {} votes after {} days are rejected automatically.").format(
+                conf.auto_reject_min_votes, conf.auto_reject_days
+            )
+        else:
+            value = _("Disabled")
         embed.add_field(name=name, value=value, inline=False)
 
         name = _("Account Age")
@@ -344,6 +354,40 @@ class Admin(MixinMeta):
         else:
             await ctx.send(_("Base cooldown disabled."))
         await self.save()
+
+    @ideaset.command(name="autoreject", aliases=["autodeny"])
+    async def set_auto_reject(self, ctx: commands.Context, days: int, min_votes: int):
+        """Automatically reject suggestions that get too few votes
+
+        A suggestion older than `days` with fewer than `min_votes` votes (upvotes + downvotes)
+        is rejected automatically. Checked every hour.
+        Use `0 0` to disable.
+        """
+        if days < 0 or min_votes < 0:
+            return await ctx.send(_("Days and votes can't be negative."))
+        conf = self.db.get_conf(ctx.guild)
+        if not days or not min_votes:
+            conf.auto_reject_days = 0
+            conf.auto_reject_min_votes = 0
+            await self.save()
+            return await ctx.send(_("Auto-reject disabled."))
+        conf.auto_reject_days = days
+        conf.auto_reject_min_votes = min_votes
+        await self.save()
+        cutoff = datetime.now() - timedelta(days=days)
+        affected = [
+            num
+            for num, s in conf.suggestions.items()
+            if s.created_local <= cutoff and s.total_votes < min_votes
+        ]
+        txt = _("Suggestions with fewer than {} votes after {} days will be rejected automatically.").format(
+            min_votes, days
+        )
+        if affected:
+            txt += "\n" + _("{} pending suggestion(s) already qualify and will be rejected within an hour: {}").format(
+                len(affected), ", ".join(f"#{n}" for n in sorted(affected))
+            )
+        await ctx.send(txt)
 
     @ideaset.command(name="rolecooldown", aliases=["rolecd"])
     async def set_role_cooldown(self, ctx: commands.Context, role: discord.Role, cooldown: int):

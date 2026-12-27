@@ -953,3 +953,32 @@ msgstr "Powód"
 
 msgid "I couldn't update the pending message: {}"
 msgstr "Nie mogłem zaktualizować wiadomości z sugestią: {}"
+
+# Auto-reject (added manually, regenerate with redgettext to get references)
+#, docstring
+msgid "Automatically reject suggestions that get too few votes\n\n        A suggestion older than `days` with fewer than `min_votes` votes (upvotes + downvotes)\n        is rejected automatically. Checked every hour.\n        Use `0 0` to disable.\n        "
+msgstr "Automatycznie odrzucaj sugestie z za małą liczbą głosów\n\n        Sugestia starsza niż `days` dni, która ma mniej niż `min_votes` głosów (za + przeciw),\n        zostaje automatycznie odrzucona. Sprawdzane co godzinę.\n        Użyj `0 0`, aby wyłączyć.\n        "
+
+msgid "Auto-Reject"
+msgstr "Auto-odrzucanie"
+
+msgid "Suggestions with fewer than {} votes after {} days are rejected automatically."
+msgstr "Sugestie z liczbą głosów mniejszą niż {} po {} dniach są odrzucane automatycznie."
+
+msgid "Disabled"
+msgstr "Wyłączone"
+
+msgid "Days and votes can't be negative."
+msgstr "Liczba dni i głosów nie może być ujemna."
+
+msgid "Auto-reject disabled."
+msgstr "Automatyczne odrzucanie wyłączone."
+
+msgid "Suggestions with fewer than {} votes after {} days will be rejected automatically."
+msgstr "Sugestie z liczbą głosów mniejszą niż {} po {} dniach będą odrzucane automatycznie."
+
+msgid "{} pending suggestion(s) already qualify and will be rejected within an hour: {}"
+msgstr "Oczekujące sugestie spełniające już ten warunek ({}) zostaną odrzucone w ciągu godziny: {}"
+
+msgid "Not enough votes: {} of the required {} within {} days."
+msgstr "Za mało głosów: {} z wymaganych {} w ciągu {} dni."

@@ -145,7 +145,9 @@ def build_decision_embeds(
     reason: str | None,
     thread: discord.Thread | None,
     author: discord.User | None,
+    auto: bool = False,
 ) -> list[discord.Embed]:
+    """auto=True: decided by the bot itself (auto-reject), shown without an approver."""
     color = STATUS_COLORS[status]
 
     proposal = discord.Embed(
@@ -165,15 +167,19 @@ def build_decision_embeds(
     add_vote_fields(proposal, bot, conf, suggestion)
 
     embeds = [proposal]
-    if approver is None:
+    if approver is None and not auto:
         return embeds
 
     now = datetime.now()
     details = discord.Embed(color=color, timestamp=now)
-    avatar = approver.display_avatar.url
-    if status == "approved":
+    if approver is None:
+        icon = bot.user.display_avatar.url if bot.user else None
+        details.set_author(name=_("Rejected automatically"), icon_url=icon)
+    elif status == "approved":
+        avatar = approver.display_avatar.url
         details.set_author(name=_("Approved by {}").format(approver.display_name), icon_url=avatar)
     else:
+        avatar = approver.display_avatar.url
         details.set_author(name=_("Rejected by {}").format(approver.display_name), icon_url=avatar)
     if reason:
         name = _("Reason for Rejection") if status == "rejected" else _("Reason")

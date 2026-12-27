@@ -1,6 +1,7 @@
 import asyncio
 import logging
 
+from discord.ext import tasks
 from redbot.core import Config, commands
 from redbot.core.bot import Red
 from redbot.core.i18n import Translator
@@ -41,6 +42,7 @@ class IdeaBoard(Commands, Listeners, Sticky, commands.Cog, metaclass=CompositeMe
         asyncio.create_task(self.initialize())
 
     async def cog_unload(self) -> None:
+        self.auto_reject_loop.cancel()
         for task in self.sticky_tasks.values():
             task.cancel()
         for view in self.views:
@@ -86,6 +88,15 @@ class IdeaBoard(Commands, Listeners, Sticky, commands.Cog, metaclass=CompositeMe
             self.bot.remove_command("ideaset minplaytime")
 
         self.initialized = True
+        self.auto_reject_loop.start()
+
+    @tasks.loop(hours=1)
+    async def auto_reject_loop(self) -> None:
+        try:
+            await self.auto_reject_stale()
+        except Exception as e:
+            # An exception would stop the loop for good
+            log.exception("Auto-reject loop failed", exc_info=e)
 
     async def save(self) -> None:
         if self.saving:
