@@ -100,10 +100,7 @@ class SpotifyWrapper:
         if params is None:
             params = {}
         async with self.session.request("GET", url, params=params, headers=headers) as r:
-            data = await r.json(loads=json.loads)
-            if r.status != 200:
-                log.verbose("Issue making GET request to %r: [%s] %r", url, r.status, data)
-            return data
+            return await self._read_response(r, "GET", url)
 
     async def update_token(self, new_token: Mapping[str, str]):
         self._token = new_token
@@ -154,10 +151,41 @@ class SpotifyWrapper:
     ) -> MutableMapping:
         """Make a POST call to spotify."""
         async with self.session.post(url, data=payload, headers=headers) as r:
+            return await self._read_response(r, "POST", url)
+
+    @staticmethod
+    async def _read_response(r: aiohttp.ClientResponse, method: str, url: str) -> MutableMapping:
+        """Return the JSON body; raise SpotifyFetchError if Spotify refused the call.
+
+        Spotify answers some refusals (e.g. 403 for apps whose owner lacks Premium,
+        429 rate limit) without a JSON body, which used to crash the command so that
+        /play never answered.
+        """
+        try:
             data = await r.json(loads=json.loads)
-            if r.status != 200:
-                log.verbose("Issue making POST request to %r: [%s] %r", url, r.status, data)
+        except (aiohttp.ContentTypeError, ValueError):
+            data = None
+        if r.status == 200 and data is not None:
             return data
+        detail = data.get("error") if isinstance(data, dict) else None
+        if isinstance(detail, dict):
+            detail = detail.get("message")
+        log.warning(
+            "Spotify %s %s refused: HTTP %s%s",
+            method,
+            url.split("?")[0],
+            r.status,
+            f" ({detail})" if detail else "",
+        )
+        if data is not None and r.status not in (403, 429):
+            # Keep the original behaviour for JSON errors the callers already handle.
+            return data
+        raise SpotifyFetchError(
+            _(
+                "Spotify odrzucił zapytanie (kod {status}). Linki Spotify chwilowo nie działają:"
+                " wklej link z YouTube albo nazwę utworu."
+            ).replace("{status}", str(r.status))
+        )
 
     async def make_get_call(self, url: str, params: MutableMapping) -> MutableMapping:
         """Make a Get call to spotify."""
