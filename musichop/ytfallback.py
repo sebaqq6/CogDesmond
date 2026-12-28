@@ -4,11 +4,15 @@ yt-dlp resolves the direct audio address and Lavalink plays it through its HTTP
 source. Addresses expire, so they are resolved only when a track has failed.
 """
 import asyncio
+import re
+import shutil
+import threading
 from typing import Optional
 from urllib.parse import urlparse
 
 import lavalink
 from red_commons.logging import getLogger
+from redbot.core.data_manager import cog_data_path
 
 log = getLogger("red.cogs.Audio.musichop")
 
@@ -16,6 +20,18 @@ RESOLVE_TIMEOUT_SECONDS = 30
 # YouTube refuses some requests at random ("confirm you're not a bot").
 ATTEMPTS = 3
 _YOUTUBE_HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"}
+# Netscape cookies.txt from a spare YouTube account, kept outside the repo in the
+# cog's data folder. Used only if present; yt-dlp rewrites it with refreshed cookies.
+COOKIE_FILE_NAME = "yt-cookies.txt"
+_URL_RE = re.compile(r"https?://\S+")
+# yt-dlp writes the cookie file back on close: one extraction at a time.
+_extract_lock = threading.Lock()
+
+
+def _error_text(exc: Exception) -> str:
+    # Messages can carry signed stream addresses: drop every URL.
+    text = _URL_RE.sub("<url>", str(exc)).strip()
+    return f"{type(exc).__name__}: {text[:300]}" if text else type(exc).__name__
 
 
 def is_youtube_url(url: str) -> bool:
@@ -34,7 +50,14 @@ def _extract(url: str) -> dict:
         "cachedir": False,
         "socket_timeout": 10,
     }
-    with yt_dlp.YoutubeDL(options) as ydl:
+    # yt-dlp needs a JavaScript runtime (deno) and yt-dlp-ejs to solve YouTube's challenges.
+    deno = shutil.which("deno") or shutil.which("deno", path="/usr/local/bin:/usr/bin")
+    if deno:
+        options["js_runtimes"] = {"deno": {"path": deno}}
+    cookie_file = cog_data_path(raw_name="Audio") / COOKIE_FILE_NAME
+    if cookie_file.is_file():
+        options["cookiefile"] = str(cookie_file)
+    with _extract_lock, yt_dlp.YoutubeDL(options) as ydl:
         return ydl.extract_info(url, download=False)
 
 
@@ -53,13 +76,12 @@ async def load(player: lavalink.Player, url: str) -> Optional[lavalink.Track]:
             result = await player.load_tracks(info["url"])
             break
         except Exception as exc:
-            # The message can carry a signed stream address, so log only the type.
             log.warning(
                 "yt-dlp fallback attempt %s/%s failed for %s: %s",
                 attempt,
                 ATTEMPTS,
                 url,
-                type(exc).__name__,
+                _error_text(exc),
             )
             if attempt == ATTEMPTS or isinstance(exc, ImportError):
                 return None
