@@ -26,6 +26,15 @@ def staff_only(func):
     return wrapper
 
 
+def owns_all_tracks(cog, player, member) -> bool:
+    """True if every track (current and queued) was added by ``member``.
+
+    Stopping then removes nobody else's music, so the author may do it.
+    """
+    tracks = ([player.current] if player.current else []) + list(player.queue)
+    return bool(tracks) and all(cog.hop._requester_id(t) == member.id for t in tracks)
+
+
 async def is_staff(cog, guild, member) -> bool:
     """Same rule as ``staff_only``, for places without a command context."""
     if member.id == guild.owner_id or await cog.bot.is_owner(member):

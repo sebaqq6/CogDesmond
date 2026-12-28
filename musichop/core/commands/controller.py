@@ -17,7 +17,7 @@ from redbot.core.utils.chat_formatting import humanize_number
 from redbot.core.utils.menus import start_adding_reactions
 from redbot.core.utils.predicates import ReactionPredicate
 
-from ...staff import staff_only
+from ...staff import owns_all_tracks, staff_only
 from ..abc import MixinMeta
 from ..cog_utils import CompositeMetaClass
 
@@ -496,15 +496,21 @@ class PlayerControllerCommands(MixinMeta, metaclass=CompositeMetaClass):
         if not self._player_check(ctx):
             return await self.send_embed_msg(ctx, title=_("Nothing playing."))
         player = lavalink.get_player(ctx.guild.id)
-        # stop wipes the queue shared by every channel, so it is not open to everyone.
+        # stop wipes the queue shared by every channel, so it is not open to everyone:
+        # DJ/mods always, the author only when every track in the queue is theirs.
         if not (
             await self._has_dj_role(ctx, ctx.author)
             or await self._can_instaskip(ctx, ctx.author)
+            or owns_all_tracks(self, player, ctx.author)
         ):
             return await self.send_embed_msg(
                 ctx,
                 title=_("Nie można zatrzymać"),
-                description=_("Tylko DJ lub moderator może zatrzymać muzykę."),
+                description=_(
+                    "W kolejce są utwory innych osób. Zatrzymać muzykę może DJ lub moderator,"
+                    " a autor tylko wtedy, gdy w kolejce są wyłącznie jego utwory."
+                    " Swój utwór możesz pominąć przez skip."
+                ),
             )
         player.store("notify_channel", ctx.channel.id)
         if (
